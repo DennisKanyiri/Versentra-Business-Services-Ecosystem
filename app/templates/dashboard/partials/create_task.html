@@ -1,0 +1,247 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+            <i class="fa-solid fa-list-check"></i>
+        </div>
+
+        <div>
+
+            <h3>Create Task</h3>
+
+            <p>
+                Assign and track work across your organization.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Task Title</label>
+
+        <input
+            type="text"
+            placeholder="e.g. Complete fence installation">
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Module / Area</label>
+
+        <select>
+
+            <option>Select area</option>
+
+            <option>Property Management</option>
+
+            <option>Agriculture</option>
+
+            <option>Construction</option>
+
+            <option>Retail</option>
+
+            <option>General Operations</option>
+
+        </select>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Description</label>
+
+        <textarea
+            rows="4"
+            placeholder="Describe the task..."></textarea>
+
+    </div>
+
+
+    <div class="form_row">
+
+        <div class="form_group">
+
+            <label>Priority</label>
+
+            <select>
+
+                <option>Normal</option>
+
+                <option>Low</option>
+
+                <option>High</option>
+
+                <option>Urgent</option>
+
+            </select>
+
+        </div>
+
+
+        <div class="form_group">
+
+            <label>Due Date</label>
+
+            <input type="date">
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Assign To</label>
+
+        <select>
+
+            <option>Select team member</option>
+
+        </select>
+
+    </div>
+
+
+    <button
+        class="creation_submit_btn"
+        onclick="saveCreation('task')">
+
+        <i class="fa-solid fa-check"></i>
+
+        Create Task
+
+    </button>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+.form_group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:7px;
+
+}
+
+.form_group label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+    color:#334155;
+
+}
+
+.form_group input,
+.form_group select,
+.form_group textarea{
+
+    padding:12px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    outline:none;
+
+}
+
+.form_row{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:15px;
+
+}
+
+.creation_submit_btn{
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#101935;
+
+    color:white;
+
+    cursor:pointer;
+
+}
+
+.creation_submit_btn:hover{
+
+    background:#2563eb;
+
+}
+
+</style>

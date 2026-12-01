@@ -1,0 +1,202 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+            <i class="fa-solid fa-file-circle-plus"></i>
+        </div>
+
+        <div>
+
+            <h3>New Document</h3>
+
+            <p>
+                Create a document and associate it with an area of your organization.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Document Title</label>
+
+        <input
+            type="text"
+            placeholder="e.g. Construction Project Report">
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Document Type</label>
+
+        <select>
+
+            <option>Report</option>
+
+            <option>Invoice</option>
+
+            <option>Receipt</option>
+
+            <option>Contract</option>
+
+            <option>Agreement</option>
+
+            <option>Proposal</option>
+
+            <option>Other</option>
+
+        </select>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Description</label>
+
+        <textarea
+            rows="5"
+            placeholder="Describe the document...">
+        </textarea>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Attach File</label>
+
+        <input type="file">
+
+    </div>
+
+
+    <button
+        class="creation_submit_btn"
+        onclick="saveCreation('document')">
+
+        <i class="fa-solid fa-file-circle-plus"></i>
+
+        Create Document
+
+    </button>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+.form_group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:7px;
+
+}
+
+.form_group label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+}
+
+.form_group input,
+.form_group select,
+.form_group textarea{
+
+    padding:12px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    outline:none;
+
+}
+
+.creation_submit_btn{
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#101935;
+
+    color:white;
+
+    cursor:pointer;
+
+}
+
+.creation_submit_btn:hover{
+
+    background:#2563eb;
+
+}
+
+</style>

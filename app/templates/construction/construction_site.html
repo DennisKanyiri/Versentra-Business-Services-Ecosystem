@@ -1,0 +1,1317 @@
+{# =========================================================================
+   Construction — Site Detail
+   Site dashboard with section navigation and route-backed site data.
+
+   Main areas:
+   - Overview
+   - Planning
+   - Procurement
+   - Resources
+   - Quality & Safety
+   - Finance
+   - Documents
+   - Handover
+   ========================================================================= #}
+<link rel="stylesheet"
+      href="{{ url_for('construction.static', filename='construction.css', v='resource-history-14') }}">
+
+<section data-module="construction" 
+        data-site-id="{{ site.id }}"
+        data-site-name="{{ site.name }}"
+        data-project-type="{{ site.project_type }}"
+        data-css-url="{{ construction_css_url }}">
+         
+
+  <div class="con-shell">
+
+    {% if site %}
+
+    <!-- ================================================================
+         BREADCRUMB
+         ================================================================ -->
+
+    <nav class="con-crumb" aria-label="Breadcrumb">
+      <a href="{{ url_for('construction.module_overview') }}"
+         data-action="back-to-projects"
+         style="color:inherit;text-decoration:none;">
+        Construction
+      </a>
+
+      <svg viewBox="0 0 24 24"
+           width="12"
+           height="12"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="2">
+        <path d="M9 18l6-6-6-6"/>
+      </svg>
+
+      <span class="con-crumb-current" data-profile-site-name>
+        {{ site.name }}
+      </span>
+    </nav>
+
+
+    <!-- ================================================================
+         SITE NAVIGATION
+         ================================================================ -->
+
+    <nav class="con-site-nav" role="tablist" aria-label="Site management sections">
+
+      <button type="button"
+              id="con-tab-overview" class="con-site-nav-item con-site-nav-active"
+              data-section="overview" role="tab" aria-selected="true" tabindex="0" aria-controls="con-panel-overview">
+        <span>Overview</span>
+      </button>
+
+      <button type="button"
+              id="con-tab-planning" class="con-site-nav-item"
+              data-section="planning" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-planning" data-requires-config {% if not site.is_configured %}disabled aria-disabled="true" title="Complete site configuration first"{% endif %}>
+        <span>Site Management</span>
+      </button>
+
+      <button type="button"
+              id="con-tab-procurement" class="con-site-nav-item"
+              data-section="procurement" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-procurement" data-requires-config {% if not site.is_configured %}disabled aria-disabled="true" title="Complete site configuration first"{% endif %}>
+        <span>Procurement</span>
+      </button>
+
+      <button type="button"
+              id="con-tab-resources" class="con-site-nav-item"
+              data-section="resources" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-resources" data-requires-config {% if not site.is_configured %}disabled aria-disabled="true" title="Complete site configuration first"{% endif %}>
+        <span>Resources</span>
+      </button>
+
+      <!--button type="button"
+              id="con-tab-quality" class="con-site-nav-item"
+              data-section="quality" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-quality">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>Quality &amp; Safety</span>
+      </button-->
+
+      <!--button type="button"
+              id="con-tab-finance" class="con-site-nav-item"
+              data-section="finance" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-finance">
+        <i class="fa-solid fa-coins"></i>
+        <span>Finance</span>
+      </button-->
+
+      <button type="button"
+              id="con-tab-documents" class="con-site-nav-item"
+              data-section="documents" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-documents">
+        <span>Documents</span>
+      </button>
+
+      <!--button type="button"
+              id="con-tab-handover" class="con-site-nav-item"
+              data-section="handover" role="tab" aria-selected="false" tabindex="-1" aria-controls="con-panel-handover">
+        <i class="fa-solid fa-key"></i>
+        <span>Handover</span>
+      </button-->
+
+    </nav>
+
+
+    <!-- ================================================================
+         MAIN CONTENT
+         ================================================================ -->
+
+    <main class="con-site-content">
+
+
+      <!-- ==============================================================
+           OVERVIEW
+           ============================================================== -->
+
+      <section id="con-panel-overview" role="tabpanel" aria-labelledby="con-tab-overview" tabindex="0" class="con-site-panel con-site-panel-active"
+               data-panel="overview">
+
+        <section class="con-site-setup-card" data-site-configuration {% if site.is_configured %}hidden{% endif %}>
+          <div class="con-site-setup-intro" data-setup-intro>
+            <span class="con-eyebrow">First step</span>
+            <h2>Complete site configuration</h2>
+            <p>Add the building details needed to plan work and request materials. You can assign a foreman now or later.</p>
+            <button type="button" class="con-btn con-btn-primary" data-action="start-site-configuration">Configure this site</button>
+          </div>
+          <form class="con-site-setup-form" data-site-configuration-form hidden>
+            <header><div><span class="con-eyebrow">Site setup</span><h2>What are you building?</h2><p>Only the details needed to make planning and procurement useful are required.</p></div></header>
+            <div class="con-site-setup-grid">
+              <label>Project type<select name="project_type" required>{% for value, label in [('residential','Residential'),('commercial','Commercial'),('industrial','Industrial'),('infrastructure','Infrastructure'),('renovation','Renovation')] %}<option value="{{ value }}" {% if site.project_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+              <label>Building type<select name="building_type" required><option value="">Choose building type</option>{% for value in ['Apartment','House','Office','Retail building','Warehouse','School','Healthcare facility','Other'] %}<option value="{{ value }}" {% if project_setup.building_type == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+              <label>Number of floors<input type="number" name="floors" min="1" max="40" value="{{ project_setup.floors or '' }}" required></label>
+              <label>Basement<select name="basement" required><option value="">Choose</option><option value="no" {% if project_setup.basement == 'no' %}selected{% endif %}>No</option><option value="yes" {% if project_setup.basement == 'yes' %}selected{% endif %}>Yes</option></select></label>
+              <label>Roof type<select name="roof_type" required><option value="">Choose roof type</option>{% for value in ['Pitched roof','Flat roof','Other'] %}<option value="{{ value }}" {% if project_setup.roof_type == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+              <label>Structural system<select name="structural_system" required><option value="">Choose structural system</option>{% for value in ['Reinforced concrete','Masonry','Steel frame','Timber','Other'] %}<option value="{{ value }}" {% if project_setup.structural_system == value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
+              <div class="con-site-foreman-field"><span>Foreman <small>Optional</small></span><input type="hidden" name="foreman_employee_id" value="{{ site.foreman_employee_id or '' }}"><span data-foreman-name>{{ site.supervisor or 'No foreman selected' }}</span><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="choose-site-foreman">Choose employee</button><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="clear-site-foreman" {% if not site.foreman_employee_id %}hidden{% endif %}>Clear</button></div>
+            </div>
+            <footer><button type="button" class="con-btn con-btn-ghost" data-action="cancel-site-configuration">Cancel</button><button type="submit" class="con-btn con-btn-primary">Save and continue</button></footer>
+          </form>
+        </section>
+
+        <div class="con-project-profile" data-configured-content {% if not site.is_configured %}hidden aria-hidden="true"{% endif %}>
+          <div class="con-project-profile-group">
+            <div class="con-project-profile-group-heading"><h3 class="con-project-profile-heading">Project details</h3><button type="button" class="con-btn con-btn-primary con-project-edit-button" data-project-profile-edit><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit project details</button></div>
+            <section class="con-project-profile-card">
+              <dl class="con-project-profile-grid">
+                <div><dt>Project name</dt><dd data-profile-field="name">{{ site.name }}</dd></div>
+                <div><dt>Client</dt><dd data-profile-field="client">{{ site.client or "Not provided" }}</dd></div>
+                <div><dt>Project type</dt><dd data-profile-field="project_type">{{ site.project_type|replace('_', ' ')|title }}</dd></div>
+                <div><dt>Project status</dt><dd data-profile-field="status">{{ site.status_label }}</dd></div>
+                <div class="is-wide"><dt>Location</dt><dd data-profile-field="location">{{ site.location or "Not provided" }}</dd></div>
+                <div class="is-wide"><dt>Description</dt><dd data-profile-field="description">{{ site.description or "No description provided." }}</dd></div>
+              </dl>
+            </section>
+          </div>
+          <div class="con-project-profile-more">
+            <div class="con-project-profile-more-content">
+              <div class="con-project-profile-group">
+                <h3 class="con-project-profile-heading">Building configuration</h3>
+                <section class="con-project-profile-card">
+                  <dl class="con-project-profile-grid">
+                    <div><dt>Building type</dt><dd data-profile-field="building_type">{{ project_setup.building_type or "Not recorded" }}</dd></div>
+                    <div><dt>Number of floors</dt><dd data-profile-field="floors">{{ project_setup.floors or "Not recorded" }}</dd></div>
+                    <div><dt>Basement</dt><dd data-profile-field="basement">{{ project_setup.basement|title if project_setup.basement else "Not recorded" }}</dd></div>
+                    <div><dt>Roof type</dt><dd data-profile-field="roof_type">{{ project_setup.roof_type or "Not recorded" }}</dd></div>
+                    <div><dt>Structural system</dt><dd data-profile-field="structural_system">{{ project_setup.structural_system or "Not recorded" }}</dd></div>
+                    <div><dt>Foreman</dt><dd data-profile-field="foreman">{{ site.supervisor or "Not assigned" }}</dd></div>
+                  </dl>
+                </section>
+              </div>
+              <div class="con-project-profile-group">
+                <h3 class="con-project-profile-heading">Schedule</h3>
+                <section class="con-project-profile-card">
+                  <dl class="con-project-profile-grid">
+                    <div><dt>Planned start</dt><dd data-profile-field="start_date">{{ site.start_date or "Not set" }}</dd></div>
+                    <div><dt>Expected completion</dt><dd data-profile-field="expected_completion">{{ site.expected_completion or "Not set" }}</dd></div>
+                  </dl>
+                </section>
+              </div>
+              <div class="con-project-profile-group">
+                <h3 class="con-project-profile-heading">Financial snapshots</h3>
+                <section class="con-project-profile-card">
+                  <dl class="con-project-profile-grid">
+                    <div><dt>Contract value</dt><dd data-profile-field="contract_value">{{ site.contract_value_display }}</dd></div>
+                    <div><dt>Project budget</dt><dd data-profile-field="budget">{{ site.budget_display }}</dd></div>
+                  </dl>
+                </section>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="con-project-edit-scrim" data-project-profile-scrim hidden></div>
+        <dialog class="con-project-edit-dialog" data-project-profile-dialog aria-labelledby="con-project-edit-title" aria-modal="true">
+          <form data-project-profile-form>
+            <header class="con-project-edit-head">
+              <div><span class="con-eyebrow">Project setup</span><h2 id="con-project-edit-title">Edit project details</h2><p>Keep the site profile and its setup information current.</p></div>
+              <button type="button" class="con-modal-close" data-project-profile-close aria-label="Close edit project details">&times;</button>
+            </header>
+            <div class="con-project-edit-body">
+              <fieldset><legend>Project information</legend><div class="con-project-edit-grid">
+                <label>Project name<input name="name" value="{{ site.name }}" required maxlength="180"></label>
+                <label>Client<input name="client" value="{{ site.client or '' }}" maxlength="180"></label>
+                <div class="con-site-foreman-field"><span>Foreman <small>Optional</small></span><input type="hidden" name="foreman_employee_id" value="{{ site.foreman_employee_id or '' }}"><span data-profile-foreman-name>{{ site.supervisor or 'No foreman selected' }}</span><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="choose-site-foreman-edit">Choose employee</button><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="clear-site-foreman-edit" {% if not site.foreman_employee_id %}hidden{% endif %}>Clear</button></div>
+                <label>Project type<select name="project_type">{% for value, label in [('residential','Residential'),('commercial','Commercial'),('industrial','Industrial'),('infrastructure','Infrastructure'),('renovation','Renovation')] %}<option value="{{ value }}" {% if site.project_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <label>Status<select name="status">{% for value, label in [('planning','Planning'),('active','Active'),('suspended','Suspended'),('completed','Completed'),('cancelled','Cancelled')] %}<option value="{{ value }}" {% if site.status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+                <div class="con-project-location-field is-wide">
+                  <label>Location</label>
+                  <input type="hidden" id="con-project-location-value" name="location" value="{{ site.location or '' }}">
+                  <input type="hidden" id="con-project-latitude" name="latitude" value="{{ site.latitude }}">
+                  <input type="hidden" id="con-project-longitude" name="longitude" value="{{ site.longitude }}">
+                  <div class="con-location-capture-row">
+                    <button type="button" class="con-btn con-btn-secondary" data-action="capture-site-location" data-location-display="address" data-location-result-field="con-project-location-result" data-address-field="con-project-location-value" data-latitude-field="con-project-latitude" data-longitude-field="con-project-longitude" data-location-status-field="con-project-location-status"><i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Update location</button>
+                    <span class="con-field-hint" id="con-project-location-status" aria-live="polite">Saved location</span>
+                  </div>
+                  <div class="con-location-result" role="status" aria-live="polite"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span id="con-project-location-result">{{ site.location or "Capture a location" }}</span></div>
+                </div>
+                <label>Planned start<input type="date" name="start_date" value="{{ site.start_date or '' }}"></label>
+                <label>Expected completion<input type="date" name="expected_completion" value="{{ site.expected_completion or '' }}"></label>
+                <label>Contract value<input type="number" name="contract_value" min="0" step="0.01" value="{{ site.contract_value or 0 }}"></label>
+                <label>Project budget<input type="number" name="budget" min="0" step="0.01" value="{{ site.budget or 0 }}"></label>
+                <label class="is-wide">Description<textarea name="description" rows="3">{{ site.description or '' }}</textarea></label>
+              </div></fieldset>
+              <fieldset><legend>Building setup</legend><div class="con-project-edit-grid">
+                <label>Building type<input name="building_type" value="{{ project_setup.building_type or '' }}" maxlength="100"></label>
+                <label>Number of floors<input type="number" name="floors" min="1" max="40" value="{{ project_setup.floors or '' }}"></label>
+                <label>Basement<select name="basement"><option value="no" {% if project_setup.basement != 'yes' %}selected{% endif %}>No</option><option value="yes" {% if project_setup.basement == 'yes' %}selected{% endif %}>Yes</option></select></label>
+                <label>Roof type<input name="roof_type" value="{{ project_setup.roof_type or '' }}" maxlength="100"></label>
+                <label>Structural system<input name="structural_system" value="{{ project_setup.structural_system or '' }}" maxlength="100"></label>
+              </div></fieldset>
+            </div>
+            <footer class="con-project-edit-foot"><button type="button" class="con-btn con-btn-secondary" data-project-profile-close>Cancel</button><button type="submit" class="con-btn con-btn-primary">Save project details</button></footer>
+          </form>
+        </dialog>
+
+        <div class="con-main-grid" hidden>
+
+          <div>
+
+            <!-- Progress -->
+
+            <section class="con-section">
+
+              <div class="con-section-head">
+
+                <h2 class="con-section-title">
+                  Activity Progress
+                </h2>
+
+                <span class="con-section-meta">
+                  <span data-overall-progress>{{ site.progress }}</span>% overall
+                </span>
+
+              </div>
+
+
+              {% if site.activities_progress %}
+
+              <div class="con-side-card">
+
+                {% for a in site.activities_progress %}
+
+                <div class="con-site-progress">
+
+                  <div class="con-progress-row">
+                    <span>{{ a.activity }}</span>
+                    <span class="con-progress-value">
+                      {{ a.percent }}%
+                    </span>
+                  </div>
+
+                  <div class="con-progress-track">
+                    <div class="con-progress-fill"
+                         style="width:{{ a.percent }}%;">
+                    </div>
+                  </div>
+
+                </div>
+
+                {% endfor %}
+
+              </div>
+
+              {% else %}
+
+              <div class="con-empty-mini">
+                <i class="fa-regular fa-chart-bar"></i>
+                <span>No activity breakdown recorded yet.</span>
+              </div>
+
+              {% endif %}
+
+            </section>
+
+
+            <!-- Current Work -->
+
+            <section class="con-section">
+
+              <div class="con-section-head">
+                <h2 class="con-section-title">
+                  Current Work
+                </h2>
+
+                <button type="button" data-action="show-site-panel" data-panel="planning"
+                        class="con-btn con-btn-ghost con-btn-sm">
+                  View all
+                </button>
+              </div>
+
+
+              <div class="con-list-card">
+                {% for task in records.tasks %}
+                <div class="con-work-row">
+                  <div class="con-work-icon"><i class="fa-solid fa-list-check"></i></div>
+                  <div class="con-work-main"><strong>{{ task.title }}</strong><span>{{ task.phase or "Unassigned phase" }}{% if task.due_date %} ? Due {{ task.due_date }}{% endif %}</span></div>
+                  <span class="con-work-status">{{ task.status|replace('_', ' ')|title }}</span>
+                </div>
+                {% else %}<p class="con-side-empty">No project tasks have been recorded yet.</p>{% endfor %}
+              </div>
+
+            </section>
+
+
+          </div>
+
+
+          <!-- RIGHT COLUMN -->
+
+          <aside>
+
+            <!-- Finance -->
+
+            <div class="con-side-card">
+
+              <div class="con-side-card-head">
+
+                <span class="con-side-card-title">
+                  <i class="fa-solid fa-coins"></i>
+                  Finance snapshot
+                </span>
+
+                <button type="button"
+                        class="con-icon-btn" data-action="show-site-panel" data-panel="finance"
+                        aria-label="Open finance">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                </button>
+
+              </div>
+
+
+              {% if finance %}
+
+              <div class="con-finance-list">
+
+                <div>
+                  <span>Budget</span>
+                  <strong>
+                    {{ finance.currency }}
+                    {{ "{:,.0f}".format(finance.budget) }}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Committed</span>
+                  <strong>
+                    {{ finance.currency }}
+                    {{ "{:,.0f}".format(finance.committed) }}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Actual spent</span>
+                  <strong>
+                    {{ finance.currency }}
+                    {{ "{:,.0f}".format(finance.actual_spent) }}
+                  </strong>
+                </div>
+
+                <div class="con-finance-highlight">
+                  <span>Outstanding billing</span>
+                  <strong>
+                    {{ finance.currency }}
+                    {{ "{:,.0f}".format(
+                      finance.outstanding_client_billing
+                    ) }}
+                  </strong>
+                </div>
+
+              </div>
+
+              {% else %}
+
+              <p class="con-side-empty">
+                No finance data yet.
+              </p>
+
+              {% endif %}
+
+            </div>
+
+
+            <!-- Alerts -->
+
+            <div class="con-side-card">
+
+              <div class="con-side-card-head">
+
+                <span class="con-side-card-title">
+                  <i class="fa-solid fa-triangle-exclamation"></i>
+                  Alerts
+                </span>
+
+                <span class="con-badge-count">
+                  {{ alerts|length }}
+                </span>
+
+              </div>
+
+
+              <ul class="con-alert-list">
+
+                {% for a in alerts %}
+
+                <li class="con-alert-item"
+                    data-severity="{{ a.severity }}">
+
+                  <span class="con-alert-icon">
+                    <i class="fa-solid fa-circle-exclamation"></i>
+                  </span>
+
+                  <span class="con-alert-text">
+
+                    <strong>
+                      {{ a.title }}
+                    </strong>
+
+                    <span>
+                      {{ a.detail }}
+                    </span>
+
+                  </span>
+
+                </li>
+
+                {% else %}
+
+                <li class="con-side-empty">
+                  No alerts for this site.
+                </li>
+
+                {% endfor %}
+
+              </ul>
+
+            </div>
+
+
+            <!-- Recent activity -->
+
+            <div class="con-side-card">
+
+              <div class="con-side-card-head">
+
+                <span class="con-side-card-title">
+                  <i class="fa-solid fa-clock-rotate-left"></i>
+                  Recent Activity
+                </span>
+
+              </div>
+
+
+              <ul class="con-activity-list">
+
+                {% for item in activities %}
+
+                <li class="con-activity-item">
+
+                  <span class="con-activity-dot"></span>
+
+                  <span class="con-activity-text">
+
+                    <strong>
+                      {{ item.title }}
+                    </strong>
+
+                    <span class="con-activity-meta">
+                      {{ item.when }}
+                    </span>
+
+                  </span>
+
+                </li>
+
+                {% else %}
+
+                <li class="con-side-empty">
+                  No recent activity.
+                </li>
+
+                {% endfor %}
+
+              </ul>
+
+            </div>
+
+          </aside>
+
+        </div>
+
+      </section>
+
+
+      <!-- ==============================================================
+           PLANNING
+           ============================================================== -->
+
+      <section id="con-panel-planning" role="tabpanel" aria-labelledby="con-tab-planning" tabindex="0" class="con-site-panel"
+               data-panel="planning">
+
+        <div class="con-panel-heading">
+
+          <!--div>
+            <--span class="con-eyebrow">Planning</span->
+
+            <--h2 class="con-panel-title">
+              Project plan
+            </h2>
+
+            <p class="con-panel-description">Plan phases, activities, milestones and dates.</p->
+          </div-->
+
+          <!--button type="button" data-action="new-record" data-record-type="phases"
+                  class="con-btn con-btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Add Phase
+          </button-->
+
+        </div>
+
+
+        <div class="con-planning-workspace" data-planning-workspace>
+          <div class="con-planning-toolbar">
+            <p>Organize site work and track progress.</p>
+            <div>
+              <button type="button" class="con-btn con-btn-secondary con-btn-sm" data-open-resource-request hidden>Request resources</button>
+              <button type="button" class="con-btn con-btn-primary con-btn-sm con-planning-action" data-action="add-phase"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>Add phase</span></button>
+              <button type="button" class="con-btn con-btn-primary con-btn-sm con-planning-action con-planning-action-blue" data-action="add-milestone" disabled><i class="fa-solid fa-flag" aria-hidden="true"></i><span>Add milestone</span></button>
+            </div>
+          </div>
+
+          <div class="con-plan-empty" data-plan-empty hidden>
+            <h3>No plan yet</h3>
+            <p>Enter a few project details and UOMS will draft a schedule you can adjust.</p>
+            <form data-form="plan-setup" class="con-plan-setup">
+              <label>Building type
+                <select name="building_type"><option>Bungalow</option><option>Maisonette</option><option selected>Apartment</option><option>Office block</option><option>Commercial building</option><option>Warehouse</option><option>Other</option></select>
+              </label>
+              <label>Floors <input type="number" name="floors" min="1" max="40" value="1" required></label>
+              <label>Basement
+                <select name="basement"><option value="no" selected>No</option><option value="yes">Yes</option></select>
+              </label>
+              <label>Roof type
+                <select name="roof_type"><option>Pitched roof</option><option>Flat roof</option><option>Metal roof</option><option>Other</option></select>
+              </label>
+              <label>Structural system
+                <select name="structural_system"><option>Reinforced concrete</option><option>Steel frame</option><option>Masonry</option><option>Timber</option><option>Other</option></select>
+              </label>
+              <label>Approx. floor area (m²) <input type="number" name="floor_area" min="0" step="0.1" placeholder="Optional"></label>
+              <button type="submit" class="con-btn con-btn-primary" data-plan-generate>Generate baseline plan</button>
+            </form>
+          </div>
+
+          <div class="con-plan-content" data-plan-content hidden>
+            <nav class="con-plan-tabs" role="tablist" aria-label="Planning views">
+              <button type="button" id="con-plan-tab-activities" role="tab" aria-controls="con-plan-panel-activities" aria-selected="true" class="is-active" data-plan-view="activities">Activities</button>
+              <button type="button" id="con-plan-tab-schedule" role="tab" aria-controls="con-plan-panel-schedule" aria-selected="false" data-plan-view="schedule">Schedule</button>
+              <button type="button" id="con-plan-tab-milestones" role="tab" aria-controls="con-plan-panel-milestones" aria-selected="false" data-plan-view="milestones">Milestones</button>
+              <button type="button" id="con-plan-tab-drawing" role="tab" aria-controls="con-plan-panel-drawing" aria-selected="false" data-plan-view="drawing">Drawing</button>
+              <button type="button" id="con-plan-tab-resource-transactions" role="tab" aria-controls="con-plan-panel-resource-transactions" aria-selected="false" data-plan-view="resource-transactions">Resource transactions</button>
+            </nav>
+            <section id="con-plan-panel-activities" class="con-plan-view" role="tabpanel" aria-labelledby="con-plan-tab-activities" tabindex="0" data-plan-panel="activities" aria-label="Construction activities">
+              <div data-activity-tree class="con-activity-tree"></div>
+            </section>
+            <section id="con-plan-panel-schedule" class="con-plan-view con-hidden" role="tabpanel" aria-labelledby="con-plan-tab-schedule" tabindex="0" data-plan-panel="schedule" aria-label="Construction schedule">
+              <div class="con-table-card"><table class="con-table"><thead><tr><th>Activity</th><th>Phase</th><th>Start</th><th>Finish</th><th>Progress</th></tr></thead><tbody data-schedule-rows></tbody></table></div>
+            </section>
+            <section id="con-plan-panel-milestones" class="con-plan-view con-hidden" role="tabpanel" aria-labelledby="con-plan-tab-milestones" tabindex="0" data-plan-panel="milestones" aria-label="Project milestones">
+              <div data-milestone-list class="con-milestone-list"></div>
+            </section>
+            <section id="con-plan-panel-resource-transactions" class="con-plan-view con-hidden" role="tabpanel" aria-labelledby="con-plan-tab-resource-transactions" tabindex="0" data-plan-panel="resource-transactions" aria-label="Resource transactions">
+              <div class="con-resource-page-head"><div><span class="con-eyebrow">Site Management / Resources</span><h2 class="con-panel-title">Resource transactions</h2><p class="con-panel-description">Issued quantities, stock movements, purchase orders and deliveries for this site.</p></div><button type="button" class="con-btn con-btn-secondary" data-resource-history-refresh>Refresh</button></div>
+              <div class="con-resource-alert" data-resource-history-status role="status" aria-live="polite" hidden></div>
+              <div data-resource-history-content></div>
+            </section>
+            <section id="con-plan-panel-drawing" class="con-plan-view con-hidden" role="tabpanel" aria-labelledby="con-plan-tab-drawing" tabindex="0" data-plan-panel="drawing" aria-label="Drawing and site plan">
+              <div class="con-drawing-toolbar"><label class="con-btn con-btn-secondary con-btn-sm">Upload drawings<input type="file" data-drawing-input accept="image/*" multiple hidden></label><select data-drawing-select aria-label="Choose a drawing"><option value="">Blank canvas</option></select><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="delete-drawing" disabled>Delete drawing</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="select">Select / move</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="pan">Pan</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="pin">Marker</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="freehand">Freehand</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="line">Line</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="angle">Angle</button><label class="con-drawing-control con-drawing-angle-input"><span>Angle</span><input type="number" data-angle-target min="1" max="180" value="90" aria-label="Target angle in degrees"><span>°</span></label><label class="con-drawing-control con-drawing-scale-input"><span>1 cm =</span><input type="number" data-drawing-scale min="0.001" step="0.1" value="1" aria-label="Meters represented by one drawing centimeter"><span>m</span></label><label class="con-drawing-control con-drawing-color-input"><span>New item</span><select data-drawing-color aria-label="Color for new drawing items"><option value="#d54836">Red</option><option value="#202124">Black</option><option value="#ffffff">White</option><option value="#2563eb">Blue</option><option value="#16a34a">Green</option></select></label><label class="con-drawing-calibration-toggle"><input type="checkbox" data-drawing-calibrations><span>Show measurements</span></label><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="arrow">Arrow</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="rectangle">Rectangle</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="circle">Circle</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="drawing-tool" data-tool="text">Text</button><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="drawing-zoom" data-zoom="out" aria-label="Zoom out">−</button><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="drawing-zoom" data-zoom="reset" data-zoom-label aria-label="Reset zoom to 100 percent">100%</button><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="drawing-zoom" data-zoom="in" aria-label="Zoom in">+</button><select data-annotation-activity aria-label="Link drawing marks to activity"><option value="">No linked activity</option></select><button type="button" class="con-btn con-btn-ghost con-btn-sm" data-action="clear-annotations">Clear annotations</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="print-drawing">Print</button><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="share-drawing">Share</button></div>
+              <p class="con-side-empty" data-drawing-empty>Draw on the blank canvas or upload a drawing to annotate it.</p>
+              <div class="con-drawing-board"><div class="con-ruler-corner" aria-hidden="true">m</div><div class="con-drawing-ruler con-drawing-ruler-top" data-ruler-top aria-label="Horizontal drawing ruler"></div><div class="con-drawing-ruler con-drawing-ruler-left" data-ruler-left aria-label="Vertical drawing ruler"></div><div class="con-drawing-canvas-wrap" data-drawing-wrap><div class="con-drawing-surface" data-drawing-surface><img data-drawing-image alt="Construction drawing" hidden><canvas data-drawing-canvas aria-label="Drawing annotation canvas"></canvas><div class="con-drawing-tooltip" data-annotation-tooltip role="tooltip" hidden></div><div class="con-drawing-guides" data-drawing-guides aria-hidden="true" hidden><i class="con-guide-horizontal"></i><i class="con-guide-vertical"></i><span class="con-guide-readout con-guide-readout-x-left"></span><span class="con-guide-readout con-guide-readout-x-right"></span><span class="con-guide-readout con-guide-readout-y-top"></span><span class="con-guide-readout con-guide-readout-y-bottom"></span></div><div class="con-drawing-measurement" data-drawing-measurement aria-live="polite" hidden></div></div></div></div>
+              <div data-annotation-list class="con-annotation-list"></div><div class="con-annotation-context-menu" data-annotation-context-menu role="menu" hidden><button type="button" role="menuitem" data-context-edit>Edit item</button><button type="button" role="menuitem" data-context-delete>Delete item</button></div><div class="con-annotation-editor-overlay" data-annotation-editor-overlay hidden><form class="con-annotation-editor" data-annotation-editor role="dialog" aria-modal="true" aria-labelledby="con-annotation-editor-title"><h3 id="con-annotation-editor-title">Edit drawing item</h3><label>Name<input type="text" data-edit-annotation-title maxlength="180" required></label><div class="con-annotation-editor-size" data-edit-dimensions><label><span data-edit-width-label>Width (m)</span><input type="number" data-edit-annotation-width min="0.001" step="any"></label><label data-edit-height-wrap>Height (m)<input type="number" data-edit-annotation-height min="0.001" step="any"></label></div><p data-edit-circle-diameter class="con-edit-dimension-note" hidden></p><div class="con-edit-angle-fields" data-edit-angle-fields hidden><label>Angle (°)<input type="number" data-edit-angle-degrees min="1" max="180" step="any"></label><div class="con-annotation-editor-size"><label>Primary line (m)<input type="number" data-edit-angle-primary min="0.001" step="any"></label><label>Secondary line (m)<input type="number" data-edit-angle-secondary min="0.001" step="any"></label></div><fieldset class="con-edit-angle-options"><legend>Show on drawing</legend><label><input type="checkbox" data-edit-show-primary> Primary line</label><label><input type="checkbox" data-edit-show-secondary> Secondary line</label><label><input type="checkbox" data-edit-show-arc> Angle arc</label></fieldset></div><label>Decimal places<select data-edit-annotation-precision><option value="0">0</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label><label>Color<select data-edit-annotation-color><option value="#d54836">Red</option><option value="#202124">Black</option><option value="#ffffff">White</option><option value="#2563eb">Blue</option><option value="#16a34a">Green</option></select></label><div class="con-annotation-editor-actions"><button type="button" class="con-btn con-btn-secondary" data-action="cancel-annotation-edit">Cancel</button><button type="submit" class="con-btn con-btn-primary">Save item</button></div></form></div><div class="con-drawing-snackbar" data-drawing-snackbar role="status" aria-live="polite" hidden><span data-drawing-snackbar-message></span><button type="button" data-action="dismiss-drawing-tip" aria-label="Dismiss tip">Cancel</button></div><div class="con-drawing-share-overlay" data-share-overlay hidden><section class="con-drawing-share-dialog" role="dialog" aria-modal="true" aria-labelledby="con-drawing-share-title"><header><div><span class="con-eyebrow">Share drawing</span><h3 id="con-drawing-share-title">Drawing and site details</h3></div><button type="button" class="con-icon-btn" data-action="close-share-dialog" aria-label="Close share dialog">Close</button></header><div class="con-drawing-share-body"><div class="con-drawing-share-content"><img data-share-preview alt="Drawing preview"><dl data-share-site-details></dl><label class="con-share-caption-label">Caption<textarea data-share-caption rows="5"></textarea></label></div></div><footer><p class="con-share-integration-note">Choose a channel. Sharing integrations can send this drawing and caption directly once connected.</p><div class="con-drawing-share-actions"><button type="button" class="con-btn con-btn-secondary" data-share-provider="whatsapp">WhatsApp</button><button type="button" class="con-btn con-btn-secondary" data-share-provider="gmail">Gmail</button><button type="button" class="con-btn con-btn-primary" data-share-provider="native">More options</button></div></footer></section></div>
+            </section>
+          </div>
+        </div>
+
+      </section>
+
+
+      <!-- ==============================================================
+           PROCUREMENT
+           ============================================================== -->
+
+      <section id="con-panel-procurement" role="tabpanel" aria-labelledby="con-tab-procurement" tabindex="0" class="con-site-panel" data-panel="procurement">
+        <div id="constructionProcurement" class="con-procurement" data-site-id="{{ site.id if site is defined else 1 }}">
+          <header class="con-procurement-head">
+            <div class="con-procurement-actions">
+              <p class="con-procurement-description">Request, order and track materials for this site.</p>
+              <button type="button" class="con-btn con-btn-secondary" data-proc-action="refresh"><i class="fa-solid fa-rotate"></i> Refresh</button>
+              <button type="button" class="con-btn con-btn-primary" data-proc-action="new-request"><i class="fa-solid fa-plus"></i> Request materials</button>
+            </div>
+          </header>
+          <div id="procurementAttention" class="con-procurement-alerts"></div>
+          <nav class="con-procurement-tabs" aria-label="Procurement views" role="tablist">
+            <button type="button" class="con-proc-tab is-active" data-proc-view="overview" role="tab" aria-selected="true"><span>Overview</span></button><button type="button" class="con-proc-tab" data-proc-view="requests" role="tab" aria-selected="false"><span>Requests</span></button><button type="button" class="con-proc-tab" data-proc-view="orders" role="tab" aria-selected="false"><span>Orders</span></button><button type="button" class="con-proc-tab" data-proc-view="deliveries" role="tab" aria-selected="false"><span>Deliveries</span></button><button type="button" class="con-proc-tab" data-proc-view="suppliers" role="tab" aria-selected="false"><span>Suppliers</span></button>
+          </nav>
+          <main id="procurementView" class="con-procurement-view" aria-live="polite"></main>
+        </div>
+
+        <aside id="procRequestDrawer" class="con-proc-drawer" role="dialog" aria-modal="true" aria-labelledby="procRequestTitle" aria-hidden="true" tabindex="-1">
+          <div class="con-proc-drawer-head"><div><span class="con-eyebrow">Material request</span><h3 id="procRequestTitle">What does the site need?</h3><p class="proc-muted">Optionally link planned work, add or search materials, then send the request for approval.</p></div><button type="button" class="con-icon-btn" data-proc-close="drawer" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+          <div class="con-proc-drawer-body">
+            <section class="proc-step">
+              <div class="proc-step-head"><div><strong>Planned work</strong><small>Optional: link this request to a phase or activity.</small></div></div>
+              <div class="proc-request-work-grid">
+                <label class="proc-field"><span class="proc-field-label">Phase</span><select id="requestPhase" class="proc-input"><option value="">All phases</option></select></label>
+                <label class="proc-field"><span class="proc-field-label">Activity</span><select id="requestActivity" class="proc-input"><option value="">General site request</option></select></label>
+              </div>
+              <p class="proc-request-link-note">Material suggestions use recorded stock quantities, not the selected phase or activity.</p>
+            </section>
+
+            <section class="proc-step">
+              <div class="proc-step-head"><div><strong>Materials</strong><small>Search the catalog and add what the site needs. New materials are saved for future requests.</small></div></div>
+              <div class="proc-material-search"><i class="fa-solid fa-magnifying-glass"></i><input id="materialSearch" type="search" placeholder="Search materials by name or category..." aria-label="Search materials"></div>
+              <button type="button" class="con-btn con-btn-secondary" data-proc-action="open-material-picker"><i class="fa-solid fa-list-check"></i> Choose from materials</button>
+              <div id="materialSuggestions" class="proc-material-suggestions"></div>
+              <details class="proc-custom-material">
+                <summary>Can’t find a material? Add it</summary>
+                <div class="proc-custom-material-fields">
+                  <label class="proc-field"><span class="proc-field-label">Material name</span><input id="customMaterialName" class="proc-input" maxlength="160" placeholder="e.g. Waterproofing membrane"></label>
+                  <label class="proc-field"><span class="proc-field-label">Category</span><input id="customMaterialCategory" class="proc-input" maxlength="80" placeholder="e.g. Waterproofing"></label>
+                  <label class="proc-field"><span class="proc-field-label">Unit</span><input id="customMaterialUnit" class="proc-input" maxlength="30" placeholder="e.g. roll, bag, m²"></label>
+                  <button type="button" class="con-btn con-btn-secondary" data-proc-action="add-custom-material"><i class="fa-solid fa-plus"></i> Add material</button>
+                </div>
+              </details>
+              <div id="selectedMaterials" class="proc-selected-materials"></div>
+            </section>
+            <section class="proc-step">
+              <div class="proc-step-head"><div><strong>Request details</strong><small>The request will wait for approval before ordering.</small></div></div>
+              <label class="proc-field"><span class="proc-field-label">Delivery instructions or note <span class="proc-muted">(optional)</span></span><textarea id="requestNote" class="con-proc-textarea" rows="3" placeholder="Specification, preferred delivery date, or other useful details..."></textarea></label>
+            </section>
+          </div>
+          <footer class="con-proc-drawer-foot"><button type="button" class="con-btn con-btn-secondary" data-proc-close="drawer">Cancel</button><button type="button" class="con-btn con-btn-primary" id="submitRequestBtn">Submit for approval <i class="fa-solid fa-arrow-right"></i></button></footer>
+        </aside>
+        <div id="procurementBackdrop" class="con-proc-backdrop" hidden></div>
+        <div id="procDetailModal" class="con-proc-modal" hidden role="dialog" aria-modal="true"><div class="con-proc-modal-card"><div class="con-proc-modal-head"><div id="procDetailHeading"></div><button class="con-icon-btn" data-proc-close="modal" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div><div id="procDetailBody" class="con-proc-modal-body"></div></div></div>
+      </section>
+
+
+      <!-- ==============================================================
+           RESOURCES
+           ============================================================== -->
+
+      <section id="con-panel-resources" role="tabpanel" aria-labelledby="con-tab-resources" tabindex="0" class="con-site-panel"
+               data-panel="resources">
+        <div class="con-resource-workspace" data-resource-workspace>
+          <section class="con-resource-page" data-resource-page="overview">
+            <div class="con-resource-alert" data-resource-status role="status" aria-live="polite">Loading site resources…</div>
+            <header class="con-panel-heading con-resource-home-head">
+              <div><span class="con-eyebrow">Site operations</span><h2 class="con-panel-title">Resources</h2>
+                <p class="con-panel-description">Choose an area to manage this site’s people, stock or equipment.</p></div>
+            </header>
+            <div class="con-resource-summary" aria-label="Resource summary">
+              <div><span>People &amp; Workers</span><strong data-resource-count="people">?</strong><small>Assigned to this site</small></div>
+              <div><span>Available materials</span><strong data-resource-count="materials">?</strong><small>Catalogue items with stock</small></div>
+              <div><span>Equipment</span><strong data-resource-count="equipment">?</strong><small>Site assets</small></div>
+              <div><span>Suppliers</span><strong data-resource-count="suppliers">?</strong><small>Construction suppliers</small></div>
+            </div>
+            <div class="con-resource-entry-grid" aria-label="Resource management areas">
+              <button type="button" class="con-resource-entry" data-resource-open="people" disabled><span class="con-resource-entry-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><span><strong>People &amp; Workers</strong><small>Employees assigned to this site and its activities</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+              <button type="button" class="con-resource-entry" data-resource-open="materials" disabled><span class="con-resource-entry-icon"><i class="fa-solid fa-cubes" aria-hidden="true"></i></span><span><strong>Materials</strong><small>Stock balances, issues, returns and usage</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+              <button type="button" class="con-resource-entry" data-resource-open="equipment" disabled><span class="con-resource-entry-icon"><i class="fa-solid fa-toolbox" aria-hidden="true"></i></span><span><strong>Equipment</strong><small>Registered assets, assignments and returns</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+              <button type="button" class="con-resource-entry" data-resource-navigate="suppliers" disabled><span class="con-resource-entry-icon"><i class="fa-solid fa-truck-field" aria-hidden="true"></i></span><span><strong>Suppliers</strong><small>Search and manage this organization’s suppliers</small></span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+            </div>
+            <div class="con-resource-request-shortcut"><div><strong>Requests from Site Management</strong><p>Review activity-linked requirements and record partial fulfilment or shortages.</p></div><button type="button" class="con-btn con-btn-primary" data-resource-open="requests" disabled>Process requests</button></div>
+          </section>
+
+          <section class="con-resource-page" data-resource-page="materials" hidden>
+            <div class="con-resource-page-head"><div><span class="con-eyebrow">Resources / Materials</span><h2 class="con-panel-title">Materials &amp; stock</h2><p class="con-panel-description">Available stock is reduced on issue and restored only for recorded returns.</p></div><div><button type="button" class="con-btn con-btn-secondary" data-resource-back>Resources</button><button type="button" class="con-btn con-btn-primary" data-resource-add-material hidden>Add material</button></div></div>
+            <div class="con-resource-alert" data-resource-alert role="status" hidden></div>
+            <div class="con-resource-material-list" data-resource-material-list></div>
+            <details class="con-resource-history"><summary>Recent material movements</summary><div data-resource-ledger></div></details>
+          </section>
+
+          <section class="con-resource-page" data-resource-page="equipment" hidden>
+            <div class="con-resource-page-head"><div><span class="con-eyebrow">Resources / Equipment</span><h2 class="con-panel-title">Equipment</h2><p class="con-panel-description">Track assets by availability, assignment and condition.</p></div><div><button type="button" class="con-btn con-btn-secondary" data-resource-back>Resources</button><button type="button" class="con-btn con-btn-primary" data-resource-add-equipment hidden>Register equipment</button></div></div>
+            <div class="con-resource-alert" data-equipment-alert role="status" hidden></div><div class="con-resource-equipment-list" data-resource-equipment-list></div>
+          </section>
+
+          <section class="con-resource-page" data-resource-page="requests" hidden>
+            <div class="con-resource-page-head"><div><span class="con-eyebrow">Resources / Requests</span><h2 class="con-panel-title">Activity resource requests</h2><p class="con-panel-description">Issue what is available, fulfil requests partially and record any shortage.</p></div><button type="button" class="con-btn con-btn-secondary" data-resource-back>Resources</button></div>
+            <div class="con-resource-alert" data-request-alert role="status" hidden></div><div class="con-resource-request-list" data-resource-request-list></div>
+          </section>
+
+          <dialog class="con-resource-dialog" data-resource-register-dialog aria-labelledby="con-resource-register-title">
+            <form method="dialog" data-resource-register-form><header><div><span class="con-eyebrow">Site resources</span><h2 id="con-resource-register-title">Register resource</h2></div><button type="button" class="con-modal-close" data-resource-dialog-close aria-label="Close">&times;</button></header><div class="con-resource-dialog-body" data-register-fields></div><footer><button type="button" class="con-btn con-btn-secondary" data-resource-dialog-close>Cancel</button><button type="submit" class="con-btn con-btn-primary">Save resource</button></footer></form>
+          </dialog>
+          <dialog class="con-resource-dialog" data-resource-transaction-dialog aria-labelledby="con-resource-transaction-title">
+            <form method="dialog" data-resource-transaction-form><input type="hidden" name="request_id"><input type="hidden" name="idempotency_key"><header><div><span class="con-eyebrow">Materials / Stock movement</span><h2 id="con-resource-transaction-title">Record material movement</h2></div><button type="button" class="con-modal-close" data-resource-dialog-close aria-label="Close">&times;</button></header><div class="con-resource-dialog-body"><div class="con-resource-alert" data-movement-alert role="alert" hidden></div><div data-movement-request-details class="con-movement-request-details" hidden></div><label>Movement<select name="type" required><option value="receive">Receive stock</option><option value="issue">Issue to activity</option><option value="return">Return unused material</option><option value="consume">Record consumed quantity</option><option value="waste">Record wasted quantity</option></select></label><label>Material<select name="material_id" required></select></label><div data-movement-material-details class="con-movement-request-details" hidden></div><label>Quantity<input name="quantity" type="number" min="0.001" step="any" required></label><label>Activity<select name="activity_id"><option value="">Site-wide</option></select></label><label>Recipient<input name="recipient" maxlength="160" placeholder="Requesting person or recipient"></label><label>Original issue<select name="issue_id"><option value="">Select issue for return / usage</option></select></label><label>Notes<textarea name="notes" rows="3" maxlength="1200"></textarea></label></div><footer><button type="button" class="con-btn con-btn-secondary" data-resource-dialog-close>Cancel</button><button type="submit" class="con-btn con-btn-primary">Record movement</button></footer></form>
+          </dialog>
+          <dialog class="con-resource-dialog" data-equipment-assignment-dialog aria-labelledby="con-equipment-assignment-title">
+            <form method="dialog" data-equipment-assignment-form><input type="hidden" name="equipment_id"><input type="hidden" name="request_id"><header><div><span class="con-eyebrow">Equipment</span><h2 id="con-equipment-assignment-title">Assign equipment</h2></div><button type="button" class="con-modal-close" data-resource-dialog-close aria-label="Close">&times;</button></header><div class="con-resource-dialog-body"><div class="con-resource-alert" data-equipment-assignment-alert role="alert" hidden></div><label>Activity<select name="activity_id"><option value="">Site-wide</option></select></label><label>Issued to<input name="recipient" maxlength="160" placeholder="Person or crew"></label></div><footer><button type="button" class="con-btn con-btn-secondary" data-resource-dialog-close>Cancel</button><button type="submit" class="con-btn con-btn-primary">Assign equipment</button></footer></form>
+          </dialog>
+          <dialog class="con-resource-dialog" data-resource-request-dialog aria-labelledby="con-resource-request-title">
+            <form method="dialog" data-resource-request-form><header><div><span class="con-eyebrow">Site Management</span><h2 id="con-resource-request-title">Request resources</h2><p>Choose a material or equipment item, enter the quantity, and optionally assign it to an activity.</p></div><button type="button" class="con-modal-close" data-resource-dialog-close aria-label="Close">&times;</button></header><div class="con-resource-dialog-body"><div class="con-resource-alert" data-resource-request-alert role="alert" hidden></div><label>Place / activity (optional)<select name="activity_id"><option value="">Site-wide request</option></select></label><div data-request-lines></div><button type="button" class="con-btn con-btn-secondary" data-request-add-line>Add another resource</button><label>Remarks / specifications<textarea name="remarks" rows="3" maxlength="1200" placeholder="Optional details for the storekeeper"></textarea></label></div><footer><button type="button" class="con-btn con-btn-secondary" data-resource-dialog-close>Cancel</button><button type="submit" class="con-btn con-btn-primary">Submit request</button></footer></form>
+          </dialog>
+          <dialog class="con-resource-dialog con-resource-picker-dialog" data-resource-picker-dialog aria-labelledby="con-resource-picker-title">
+            <header><div><span class="con-eyebrow">Site resources</span><h2 id="con-resource-picker-title" data-resource-picker-title>Choose a resource</h2><p data-resource-picker-description></p></div><button type="button" class="con-modal-close" data-resource-picker-close aria-label="Close">&times;</button></header>
+            <div class="con-resource-dialog-body"><label>Search<input type="search" data-resource-picker-search placeholder="Search resources" autocomplete="off"></label><p class="con-resource-picker-selection" data-resource-picker-selection aria-live="polite">Select a resource, then choose Done.</p><div data-resource-picker-options class="con-resource-picker-options" role="listbox" aria-label="Available resources"></div><button type="button" class="con-btn con-btn-secondary" data-resource-picker-new hidden>Use as a new resource</button></div>
+            <footer><button type="button" class="con-btn con-btn-secondary" data-resource-picker-close>Cancel</button><button type="button" class="con-btn con-btn-primary" data-resource-picker-done disabled>Done</button></footer>
+          </dialog>
+        </div>
+      </section>
+      <!-- ==============================================================
+           QUALITY & SAFETY
+           ============================================================== -->
+
+      <section id="con-panel-quality" role="tabpanel" aria-labelledby="con-tab-quality" tabindex="0" class="con-site-panel"
+               data-panel="quality">
+
+        <div class="con-panel-heading">
+
+          <div>
+            <span class="con-eyebrow">Quality &amp; Safety</span>
+
+            <h2 class="con-panel-title">
+              Quality and Safety
+            </h2>
+
+            <p class="con-panel-description">
+              Inspections, defects, incidents, safety observations
+              and corrective actions.
+            </p>
+          </div>
+
+          <button type="button" data-action="new-record" data-record-type="issues"
+                  class="con-btn con-btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Record Issue
+          </button>
+
+        </div>
+
+
+        <div class="con-feature-grid">
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <h3>Inspections</h3>
+            <p>
+              Record quality inspections and inspection results.
+            </p>
+            <button type="button" data-action="new-record" data-record-type="inspections">Record inspection</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <h3>Safety Incidents</h3>
+            <p>
+              Record accidents, hazards and safety incidents.
+            </p>
+            <button type="button" data-action="new-record" data-record-type="safety-incidents">Record incident</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-bug"></i>
+            <h3>Defects</h3>
+            <p>
+              Track defects and assign corrective actions.
+            </p>
+            <button type="button" data-action="new-record" data-record-type="defects">Record defect</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-clipboard-check"></i>
+            <h3>Corrective Actions</h3>
+            <p>
+              Monitor outstanding quality and safety actions.
+            </p>
+            <button type="button" data-action="show-record-list" data-record-type="issues">View actions</button>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <!-- ==============================================================
+           FINANCE
+           ============================================================== -->
+
+      <section id="con-panel-finance" role="tabpanel" aria-labelledby="con-tab-finance" tabindex="0" class="con-site-panel"
+               data-panel="finance">
+
+        <div class="con-panel-heading">
+
+          <div>
+            <span class="con-eyebrow">Finance</span>
+
+            <h2 class="con-panel-title">
+              Project Finance
+            </h2>
+
+            <p class="con-panel-description">
+              Monitor budget, commitments, expenditure,
+              billing and project financial performance.
+            </p>
+          </div>
+
+          <button type="button" data-action="new-record" data-record-type="expenses"
+                  class="con-btn con-btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Record Expense
+          </button>
+
+        </div>
+
+
+        <div class="con-finance-dashboard">
+
+          <div class="con-finance-metric">
+            <span>Project Budget</span>
+            <strong>
+              {{ finance.currency if finance else "KES" }}
+              {{ "{:,.0f}".format(finance.budget) if finance else "—" }}
+            </strong>
+          </div>
+
+
+          <div class="con-finance-metric">
+            <span>Committed</span>
+            <strong>
+              {{ finance.currency if finance else "KES" }}
+              {{ "{:,.0f}".format(finance.committed) if finance else "—" }}
+            </strong>
+          </div>
+
+
+          <div class="con-finance-metric">
+            <span>Actual Spent</span>
+            <strong>
+              {{ finance.currency if finance else "KES" }}
+              {{ "{:,.0f}".format(finance.actual_spent) if finance else "—" }}
+            </strong>
+          </div>
+
+
+          <div class="con-finance-metric">
+            <span>Outstanding</span>
+            <strong>
+              {{ finance.currency if finance else "KES" }}
+              {{ "{:,.0f}".format(
+                finance.outstanding_client_billing
+              ) if finance else "—" }}
+            </strong>
+          </div>
+
+        </div>
+
+
+        <section class="con-section">
+
+          <div class="con-section-head">
+
+            <h2 class="con-section-title">
+              Financial Activity
+            </h2>
+
+            <button type="button"
+                      class="con-btn con-btn-ghost con-btn-sm" data-action="show-record-list" data-record-type="expenses">
+              View ledger
+            </button>
+
+          </div>
+
+
+          <div class="con-table-card">
+
+            <table class="con-table">
+
+              <thead>
+
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Category</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                </tr>
+
+              </thead>
+
+              <tbody>
+                {% for expense in records.expenses %}
+                <tr><td>{{ expense.date or expense.due_date or "?" }}</td><td>{{ expense.title }}</td><td>{{ expense.category or "Other" }}</td><td>{{ finance.currency }} {{ "{:,.2f}".format(expense.amount|float) if expense.amount else "?" }}</td><td><span class="con-table-status">{{ expense.status|replace('_', ' ')|title }}</span></td></tr>
+                {% else %}<tr><td colspan="5">No expenses recorded for this site yet.</td></tr>{% endfor %}
+              </tbody>
+
+            </table>
+
+          </div>
+
+        </section>
+
+      </section>
+
+
+      <!-- ==============================================================
+           DOCUMENTS
+           ============================================================== -->
+
+      <section id="con-panel-documents" role="tabpanel" aria-labelledby="con-tab-documents" tabindex="0" class="con-site-panel"
+               data-panel="documents">
+
+        <div class="con-panel-heading">
+
+          <div>
+            <span class="con-eyebrow">Documents</span>
+
+            <h2 class="con-panel-title">
+              Site files
+            </h2>
+
+            <p class="con-panel-description">Keep drawings, contracts, approvals and records together.</p>
+
+          </div>
+
+          <button type="button" data-action="upload-site-document"
+                  class="con-btn con-btn-primary">
+            <i class="fa-solid fa-upload"></i>
+            Upload Document
+          </button>
+
+        </div>
+
+
+        <div class="con-list-card">
+          {% for document in documents %}
+          <div class="con-work-row">
+            <div class="con-work-icon"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="con-work-main">
+              <strong>{{ document.original_name }}</strong>
+              <span>Uploaded {{ document.uploaded_at }}</span>
+            </div>
+            <span class="con-work-status con-work-status-active">{{ (document.size_bytes / 1024)|round|int }} KB</span>
+          </div>
+          {% else %}
+          <p class="con-side-empty">No documents have been uploaded for this site yet.</p>
+          {% endfor %}
+        </div>
+
+      </section>
+
+
+      <!-- ==============================================================
+           HANDOVER
+           ============================================================== -->
+
+      <section id="con-panel-handover" role="tabpanel" aria-labelledby="con-tab-handover" tabindex="0" class="con-site-panel"
+               data-panel="handover">
+
+        <div class="con-panel-heading">
+
+          <div>
+            <span class="con-eyebrow">Handover</span>
+
+            <h2 class="con-panel-title">
+              Project Handover
+            </h2>
+
+            <p class="con-panel-description">
+              Prepare completion records, inspections,
+              outstanding defects, certificates and final handover.
+            </p>
+          </div>
+
+          <button type="button" data-action="new-record" data-record-type="handover-items"
+                  class="con-btn con-btn-primary">
+            <i class="fa-solid fa-plus"></i>
+            Handover Item
+          </button>
+
+        </div>
+
+
+        <div class="con-handover-progress">
+
+          <div class="con-handover-progress-head">
+
+            <span>
+              Handover readiness
+            </span>
+
+            <strong>{{ ((records['handover-items']|selectattr('status', 'equalto', 'completed')|list|length / (records['handover-items']|length or 1)) * 100)|round|int }}%</strong>
+
+          </div>
+
+          <div class="con-progress-track">
+
+            <div class="con-progress-fill"
+                 style="width:{{ ((records['handover-items']|selectattr('status', 'equalto', 'completed')|list|length / (records['handover-items']|length or 1)) * 100)|round|int }}%;">
+            </div>
+
+          </div>
+
+        </div>
+
+
+        <div class="con-feature-grid">
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-list-check"></i>
+            <h3>Completion Checklist</h3>
+            <p>
+              Confirm all required completion items.
+            </p>
+            <button type="button" data-action="show-record-list" data-record-type="handover-items">View checklist</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-wrench"></i>
+            <h3>Defects</h3>
+            <p>
+              Track outstanding defects before handover.
+            </p>
+            <button type="button" data-action="show-record-list" data-record-type="defects">View defects</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-certificate"></i>
+            <h3>Certificates</h3>
+            <p>
+              Manage completion and compliance certificates.
+            </p>
+            <button type="button" data-action="new-record" data-record-type="handover-items">Add certificate item</button>
+          </div>
+
+
+          <div class="con-feature-card">
+            <i class="fa-solid fa-key"></i>
+            <h3>Final Handover</h3>
+            <p>
+              Complete the formal project handover.
+            </p>
+            <button type="button" data-action="new-record" data-record-type="handover-items">Add handover item</button>
+          </div>
+
+        </div>
+
+      </section>
+
+
+      <div class="con-modal-overlay con-hidden" data-modal="site-record" aria-hidden="true">
+        <div class="con-modal" role="dialog" aria-modal="true" aria-labelledby="con-record-title">
+          <div class="con-modal-head">
+            <div>
+              <h2 class="con-modal-title" id="con-record-title">Add site record</h2>
+              <p class="con-modal-subtitle">Save an operational record to this project.</p>
+            </div>
+            <button type="button" class="con-modal-close" data-action="close-modal" aria-label="Close">&times;</button>
+          </div>
+          <form data-form="site-record">
+            <div class="con-modal-body">
+              <div class="con-form-grid">
+                <div class="con-field con-field-full">
+                  <label for="con-record-name">Name</label>
+                  <input id="con-record-name" name="title" required maxlength="180">
+                </div>
+                <div class="con-field">
+                  <label for="con-record-status">Status</label>
+                  <select id="con-record-status" name="status">
+                    <option value="planned">Planned</option><option value="open" selected>Open</option>
+                    <option value="in_progress">In progress</option><option value="submitted">Submitted</option>
+                    <option value="completed">Completed</option><option value="blocked">Blocked</option>
+                  </select>
+                </div>
+                <div class="con-field">
+                  <label for="con-record-priority">Priority</label>
+                  <select id="con-record-priority" name="priority">
+                    <option value="">Not set</option><option>Low</option><option>Medium</option><option>High</option><option>Urgent</option>
+                  </select>
+                </div>
+                <div class="con-field">
+                  <label for="con-record-date">Due / record date</label>
+                  <input type="date" id="con-record-date" name="due_date">
+                </div>
+                <input id="con-record-phase" name="phase_id" type="hidden" value="">
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-parent">Parent activity <span class="con-optional">(optional)</span></label>
+                  <select id="con-record-parent" name="parent_id"><option value="">None</option></select>
+                </div>
+                <div class="con-field con-hidden" data-phase-field>
+                  <label for="con-record-phase-position">Phase position</label>
+                  <input id="con-record-phase-position" name="phase_position" type="text" inputmode="numeric" value="last" placeholder="1, first, or last" maxlength="12" autocomplete="off">
+                  <small>Enter a position number, first, or last.</small>
+                </div>
+                <div class="con-field con-field-full con-hidden" data-template-settings-field>
+                  <label for="con-record-template-settings">Template settings overrides</label>
+                  <textarea id="con-record-template-settings" name="template_settings" rows="3" placeholder="Example: finish = ceramic tile"></textarea>
+                  <small data-template-settings-help>One setting per line in key = value format. Changes apply to this item and descendants that inherit.</small>
+                </div>
+                <div class="con-field con-field-full con-hidden" data-inherit-settings-field>
+                  <label><input type="checkbox" name="inherit_settings" checked> Inherit settings from parent</label>
+                </div>
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-start">Start date</label>
+                  <input type="date" id="con-record-start" name="start_date">
+                </div>
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-duration">Duration (days)</label>
+                  <input type="number" id="con-record-duration" name="duration" min="1" step="1">
+                </div>
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-progress">Progress (%)</label>
+                  <input type="number" id="con-record-progress" name="progress" min="0" max="100" step="1" value="0">
+                </div>
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-dependencies">Depends on <span class="con-optional">(optional)</span></label>
+                  <select id="con-record-dependencies" name="dependencies" multiple size="3"></select>
+                </div>
+                <div class="con-field con-hidden" data-planning-field>
+                  <label for="con-record-assignee">Responsible person <span class="con-optional">(optional)</span></label>
+                  <div class="con-assignee-edit"><input id="con-record-assignee" name="assigned_to" maxlength="150" placeholder="No employee assigned" readonly><input type="hidden" name="assigned_employee_id"><input type="hidden" name="assigned_employment_type"><input type="hidden" name="contract_amount"><button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="open-employee-picker">Choose employee</button></div>
+                  <div class="con-field con-hidden" data-contract-activity-amount-field>
+                    <label for="con-record-contract-amount">Contract amount for this activity (KES)</label>
+                    <input type="number" id="con-record-contract-amount" name="contract_amount_display" min="0.01" step="0.01">
+                    <small>This activity amount is separate from its estimated cost.</small>
+                  </div>
+                </div>
+                <div class="con-field con-hidden" data-milestone-field>
+                  <label for="con-milestone-phase">Progress follows phase <span class="con-optional">(optional)</span></label>
+                  <select id="con-milestone-phase" name="milestone_phase_id"></select>
+                </div>
+                <div class="con-field">
+                  <label for="con-record-amount">Amount / estimated cost</label>
+                  <input type="number" id="con-record-amount" name="amount" min="0" step="0.01">
+                </div>
+                <div class="con-field">
+                  <label for="con-record-quantity">Quantity / hours</label>
+                  <input type="number" id="con-record-quantity" name="quantity" min="0" step="0.01">
+                </div>
+                <div class="con-field" data-progress-field>
+                  <label for="con-record-percent">Progress (%)</label>
+                  <input type="number" id="con-record-percent" name="percent" min="0" max="100" step="0.1">
+                </div>
+                <div class="con-field con-field-full">
+                  <label for="con-record-details">Description / notes</label>
+                  <textarea id="con-record-details" name="description" rows="3"></textarea>
+                </div>
+              </div>
+            </div>
+            <div class="con-modal-foot">
+              <button type="button" class="con-btn con-btn-secondary" data-action="close-modal">Cancel</button>
+              <button type="submit" class="con-btn con-btn-primary" data-submit-record>Save record</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="con-modal-overlay con-hidden" data-modal="assign-employee" aria-hidden="true">
+        <div class="con-modal con-employee-picker" role="dialog" aria-modal="true" aria-labelledby="con-employee-picker-title">
+          <div class="con-modal-head"><div><h2 class="con-modal-title" id="con-employee-picker-title">Assign activity</h2><p class="con-modal-subtitle">Choose an active employee in this organization.</p></div><button type="button" class="con-modal-close" data-action="close-modal" aria-label="Close">&times;</button></div>
+          <div class="con-modal-body">
+            <div class="con-employee-filters">
+              <label>Site / unit<select data-employee-unit-filter><option value="">All construction sites</option></select></label>
+              <label>Employment type<select data-employee-type-filter><option value="">All types</option><option>Permanent</option><option>Contract</option><option>Temporary</option><option>Casual</option><option>Consultant</option><option>Volunteer</option></select></label>
+              <label class="con-field-full">Search<input type="search" data-employee-search placeholder="Search name, phone or email"></label>
+            </div>
+            <div class="con-employee-pick-list" data-employee-pick-list role="listbox" aria-label="Organization employees"></div>
+            <p class="con-employee-picker-hint">Employees are loaded from this organization’s Employees directory, filtered to the Construction module.</p>
+            <div class="con-contract-amount-panel con-hidden" data-contract-amount-panel>
+              <p class="con-employee-picker-hint" data-contract-amount-help></p>
+              <label class="con-field">
+                <span>Contract amount for each activity (KES)</span>
+                <input type="number" min="0.01" step="0.01" data-contract-amount>
+              </label>
+              <div class="con-modal-foot">
+                <button type="button" class="con-btn con-btn-primary" data-action="confirm-contract-assignment">Use this amount</button>
+                <button type="button" class="con-btn con-btn-secondary" data-action="cancel-contract-assignment">Choose another person</button>
+              </div>
+            </div>
+            <button type="button" class="con-btn con-btn-secondary con-btn-sm" data-action="create-employee-in-directory">+ Add employee</button>
+          </div>
+          <div class="con-modal-foot"><button type="button" class="con-btn con-btn-ghost" data-action="unassign-employee">Unassign</button><button type="button" class="con-btn con-btn-secondary" data-action="close-modal">Done</button></div>
+        </div>
+      </div>
+      <input type="file" class="con-hidden" data-site-document-input multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.dwg,.dxf,.txt,.csv">
+
+    </main>
+
+
+    <!-- ================================================================
+         EMPTY SITE STATE
+         ================================================================ -->
+
+    {% else %}
+
+    <div class="con-empty">
+
+      <div class="con-empty-icon"
+           aria-hidden="true">
+
+        <svg viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="2">
+
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+
+          <path d="M12 9v4"/>
+
+          <path d="M12 17h.01"/>
+
+        </svg>
+
+      </div>
+
+
+      <h3>
+        Site not found
+      </h3>
+
+
+      <p>
+        There's no site with id "{{ site_id }}".
+      </p>
+
+
+      <a class="con-btn con-btn-primary"
+         href="{{ url_for('construction.module_overview') }}">
+
+        Back to Construction
+
+      </a>
+
+    </div>
+
+    {% endif %}
+
+  </div>
+
+
+  <!-- ================================================================
+       STYLESHEET LOADER
+       ================================================================ -->
+
+  <script>
+
+    (function () {
+
+      var root =
+        document.currentScript.closest(
+          "[data-module='construction']"
+        );
+
+      var href =
+        root && root.dataset.cssUrl;
+
+      if (
+        href &&
+        !document.getElementById(
+          "construction-module-stylesheet"
+        )
+      ) {
+
+        var link =
+          document.createElement("link");
+
+        link.id =
+          "construction-module-stylesheet";
+
+        link.rel =
+          "stylesheet";
+
+        link.href =
+          href;
+
+        document.head.appendChild(link);
+
+      }
+
+    })();
+
+  </script>
+
+</section>

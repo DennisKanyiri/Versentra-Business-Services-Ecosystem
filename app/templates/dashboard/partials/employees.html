@@ -1,0 +1,1008 @@
+<!--
+  UOMS — People / Users page
+  This section is injected into the existing dashboard shell by the
+  dynamic page loader. It intentionally contains NO <html>/<head>/<body> —
+  see spec section 40. All behaviour lives in initializeUsers() (users.js),
+  which the loader calls after this markup is in the DOM.
+-->
+<section id="employeesPage" data-org-id="{{ organization.id if organization else '' }}" data-management-scope="{{ organization.management_scope.value if organization and organization.management_scope else 'single_domain' }}" data-initial-module="{{ initial_module|default('', true) }}" data-construction-add="{{ 'true' if construction_add else 'false' }}" data-user-handoff="{{ 'true' if user_handoff else 'false' }}" data-construction-site="{{ construction_site_id|default('', true) }}">
+  {% if construction_site_id %}<button type="button" class="up-construction-return" data-construction-return aria-label="Return to site resources">← <span>Back to {{ construction_site_name }} resources</span></button>{% endif %}
+
+  <!-- ============================ HEADER ============================ -->
+  <div class="up-header">
+    <div>
+      <h1 class="up-title">{{ 'Site workforce' if construction_site_id else 'Employees' }}</h1>
+      <p class="up-subtitle">{% if construction_site_id %}Employees assigned to {{ construction_site_name }}, ordered by their site activity assignments.{% else %}Manage all your employees across your organization{% endif %}</p>
+    </div>
+    <button type="button" class="up-btn up-btn-secondary" data-action="open-payroll-settings">
+      <i class="fa-solid fa-sliders"></i>
+      Organization payroll rules
+    </button>
+    <div class="up-mode-controls" role="group" aria-label="Employee actions">
+      <button type="button" class="up-btn up-btn-mode" data-action="open-attendance-mode" aria-pressed="false">
+        <i class="fa-solid fa-clipboard-check"></i>
+        Attendance mode
+      </button>
+      <button type="button" class="up-btn up-btn-mode" data-action="open-payment-mode" aria-pressed="false">
+        <i class="fa-solid fa-credit-card"></i>
+        Payment mode
+      </button>
+    </div>
+    <button type="button" class="up-btn up-btn-secondary" data-action="start-cash-group" aria-pressed="false" hidden>
+      Pay a cash group
+    </button>
+    <button type="button" class="up-btn up-btn-primary" data-action="open-add-person">
+      <i class="fa-solid fa-user-plus"></i>
+      Add person
+    </button>
+  </div>
+
+  <!-- ============================ TOOLBAR ============================ -->
+  <div class="up-toolbar">
+    <div class="up-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="upSearchInput" placeholder="Search employees by name, phone, email, role…" aria-label="Search people">
+    </div>
+
+    <div class="up-filters" role="group" aria-label="Filter people">
+      <select id="upFilterModule" class="up-select" aria-label="Filter by module" {% if construction_site_id %}disabled{% endif %}>
+        <option value="">All Modules</option>
+      </select>
+      <select id="upFilterUnit" class="up-select" aria-label="Filter by unit" {% if construction_site_id %}disabled{% endif %}>
+        <option value="">All Units</option>
+      </select>
+      <select id="upFilterRole" class="up-select" aria-label="Filter by job function">
+        <option value="">All Job Functions</option>
+      </select>
+      <select id="upFilterEmploymentType" class="up-select" aria-label="Filter by employment type">
+        <option value="">All Employment Types</option>
+      </select>
+      <select id="upFilterGroupBy" class="up-select" aria-label="Group by">
+        <option value="module">Group: Module</option>
+        <option value="unit">Group: Unit</option>
+        <option value="role">Group: Role</option>
+        <option value="employment_type">Group: Employment type</option>
+        <option value="none">Group: None</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="upPayrollSettingsOverlay" class="up-overlay" hidden></div>
+  <div id="upPayrollSettingsModal" class="up-modal" hidden role="dialog" aria-label="Organization payroll rules" aria-hidden="true">
+    <div class="up-modal-header">
+      <div>
+        <h2>Organization payroll rules</h2>
+        <p class="up-muted">These settings apply organization-wide to future attendance and payroll calculations.</p>
+      </div>
+      <button type="button" class="up-icon-btn" data-action="close-payroll-settings" aria-label="Close">×</button>
+    </div>
+    <div class="up-modal-body">
+      <div class="up-payroll-settings-grid">
+      <p class="up-payroll-settings-note">Weekly attendance periods remain Monday through Sunday. Attendance and deduction calculations stop at today's date; future days stay unmarked.</p>
+      <div class="up-payroll-rule-tabs" role="tablist" aria-label="Payroll rule frequency">
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabDaily" aria-controls="upPayrollPanelDaily" aria-selected="false" data-payroll-tab="daily">Daily</button>
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabWeekly" aria-controls="upPayrollPanelWeekly" aria-selected="false" data-payroll-tab="weekly">Weekly</button>
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabHourly" aria-controls="upPayrollPanelHourly" aria-selected="false" data-payroll-tab="hourly">Hourly</button>
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabMonthly" aria-controls="upPayrollPanelMonthly" aria-selected="false" data-payroll-tab="monthly">Monthly</button>
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabPaymentDefaults" aria-controls="upPayrollPanelPaymentDefaults" aria-selected="false" data-payroll-tab="payment_defaults">Payment defaults</button>
+        <button type="button" class="up-payroll-rule-tab" role="tab" id="upPayrollTabGeneral" aria-controls="upPayrollPanelGeneral" aria-selected="true" data-payroll-tab="general">General</button>
+      </div>
+      <div class="up-payroll-rule-panels">
+        {% for frequency, label in [("daily", "Daily"), ("weekly", "Weekly"), ("hourly", "Hourly"), ("monthly", "Monthly")] %}
+        <section class="up-payroll-rule-panel" id="upPayrollPanel{{ label }}" role="tabpanel" aria-labelledby="upPayrollTab{{ label }}" data-payroll-panel="{{ frequency }}" hidden>
+          <p class="up-muted">Set the fixed deduction applied for each absent scheduled day for {{ label|lower }} pay.</p>
+          <label class="up-field">
+            <span>Absent deduction</span>
+            <select id="up{{ label }}AbsentDeductionMode" data-absence-mode="{{ frequency }}">
+              <option value="fixed">Fixed amount per absent day</option>
+              <option value="none">No deduction</option>
+            </select>
+          </label>
+          <label class="up-field">
+            <span>Fixed deduction per absent day (KES)</span>
+            <input id="up{{ label }}AbsentDeductionAmount" data-absence-amount="{{ frequency }}" type="number" min="0" step="1" value="0">
+          </label>
+        </section>
+        {% endfor %}
+        <section class="up-payroll-rule-panel" id="upPayrollPanelGeneral" role="tabpanel" aria-labelledby="upPayrollTabGeneral" data-payroll-panel="general">
+          <p class="up-muted">General attendance and timing rules are separate from frequency-specific payment defaults.</p>
+          <label class="up-field">
+            <span>Preferred weekly payment day</span>
+            <select id="upPayrollWeekday">
+              <option value="0">Monday</option><option value="1">Tuesday</option>
+              <option value="2">Wednesday</option><option value="3">Thursday</option>
+              <option value="4">Friday</option><option value="5">Saturday</option>
+              <option value="6">Sunday</option>
+            </select>
+          </label>
+          <label class="up-field">
+            <span>Scheduled workdays</span>
+            <select id="upWorkingDaysPerWeek">
+              <option value="5">Monday-Friday</option>
+              <option value="6" selected>Monday-Saturday</option>
+              <option value="7">Every day</option>
+            </select>
+          </label>
+          <label class="up-field">
+            <span>Late deduction (KES)</span>
+            <input id="upLateDeductionAmount" type="number" min="0" step="1" value="0">
+          </label>
+          <label class="up-field">
+            <span>Unmarked day defaults to</span>
+            <select id="upUnmarkedDayResult">
+              <option value="present">Present</option><option value="absent">Absent</option><option value="leave">Leave</option>
+            </select>
+          </label>
+        </section>
+        <section class="up-payroll-rule-panel" id="upPayrollPanelPaymentDefaults" role="tabpanel" aria-labelledby="upPayrollTabPaymentDefaults" data-payroll-panel="payment_defaults" hidden>
+          <p class="up-muted">Set organization-wide default amounts by payment frequency. An employee-specific amount takes precedence.</p>
+          <div class="up-frequency-payment-defaults">
+            {% for frequency, label in [("hourly", "Hourly"), ("daily", "Daily"), ("weekly", "Weekly"), ("bi-weekly", "Bi-weekly"), ("monthly", "Monthly"), ("quarterly", "Quarterly")] %}
+            <label class="up-field">
+              <span>{{ label }} amount (KES)</span>
+              <input type="number" min="0" step="0.01" value="0" data-standard-amount="{{ frequency }}">
+            </label>
+            {% endfor %}
+          </div>
+        </section>
+      </div>
+      <button type="button" class="up-btn up-btn-primary" data-action="save-payroll-settings">Save payroll rules</button>
+      </div>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="close-payroll-settings">Close</button>
+    </div>
+  </div>
+
+  <div id="upCashGroupToolbar" class="up-cash-group-toolbar" hidden>
+    <strong>Select employees to include in this cash payout.</strong>
+    <label class="up-field">
+      <span>Cash coordinator</span>
+      <select id="upCashGroupCoordinator"><option value="">No coordinator</option></select>
+    </label>
+    <label class="up-field">
+      <span>Cash note value (optional)</span>
+      <input id="upCashNoteValue" type="number" min="0" step="1" placeholder="e.g. 1000">
+    </label>
+    <label class="up-field up-inline-check">
+      <input id="upCashGroupIgnoreRules" type="checkbox">
+      <span>Ignore attendance deductions</span>
+    </label>
+    <label class="up-field">
+      <span>Note</span>
+      <input id="upCashGroupNote" type="text" maxlength="255" placeholder="Optional payout note">
+    </label>
+    <div class="up-cash-group-actions">
+      <button type="button" class="up-btn up-btn-secondary" data-action="cancel-cash-group">Cancel</button>
+      <button type="button" class="up-btn up-btn-primary" data-action="confirm-cash-group">Pay selected employees</button>
+    </div>
+  </div>
+  <p id="upModeHint" class="up-mode-hint" hidden></p>
+
+  <!-- ============================ STATES ============================ -->
+  <div id="upLoadingState" class="up-state" hidden>
+    <div class="up-spinner"></div>
+    <p>Loading people…</p>
+  </div>
+
+  <div id="upErrorState" class="up-state" hidden>
+    <p>Unable to load people.</p>
+    <button type="button" class="up-btn up-btn-secondary" data-action="retry-load">Try again</button>
+  </div>
+
+  <div id="upEmptyState" class="up-state" hidden>
+    <p>No people found.</p>
+    <p class="up-muted">Try changing your filters or add a new person.</p>
+  </div>
+
+  <!-- ============================ LIST ============================ -->
+  <div id="upPeopleList" class="up-people-list"></div>
+
+  <!-- ======================= PERSON DETAILS DRAWER ==================== -->
+  <div id="upDrawerOverlay" class="up-overlay" hidden></div>
+  <aside id="upPersonDrawer" class="up-drawer" hidden aria-hidden="true" role="dialog" aria-label="Person details">
+    <div class="up-drawer-header">
+      <div>
+        <h2 id="upDrawerName" class="up-drawer-name">—</h2>
+        <p id="upDrawerSub" class="up-muted">—</p>
+      </div>
+      <button type="button" class="up-icon-btn" data-action="close-drawer" aria-label="Close">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <div class="up-drawer-actions">
+      <button type="button" class="up-btn up-btn-secondary" data-action="edit-person">Edit</button>
+      <button type="button" class="up-btn up-btn-secondary" data-action="open-attendance">Attendance</button>
+      <button type="button" class="up-btn up-btn-primary" data-action="open-payment">Prepare payment</button>
+      <div class="up-more-wrap">
+        <button type="button" class="up-icon-btn" data-action="toggle-more" aria-haspopup="true" aria-expanded="false">More ▾</button>
+        <div class="up-more-menu" hidden>
+          <button type="button" data-action="toggle-status">Disable / Enable</button>
+          <button type="button" data-action="delete-person" class="up-danger">Delete</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="upDrawerBody" class="up-drawer-body">
+      <!-- populated by JS: personal info / org access / employment / compensation / attendance summary / payment history -->
+    </div>
+  </aside>
+
+  <!-- ======================= ADD / EDIT MODAL ======================== -->
+  <div id="upFormOverlay" class="up-overlay" hidden></div>
+  <div id="upFormModal" class="up-modal" hidden role="dialog" aria-label="Add or edit person" aria-hidden="true">
+    <div class="up-modal-header">
+      <h2 id="upFormTitle">Add person</h2>
+      <button type="button" class="up-icon-btn" data-action="close-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="upPersonForm" class="up-modal-body">
+      <input type="hidden" id="upFormPersonId" value="">
+
+      <fieldset class="up-fieldset">
+        <legend>Personal</legend>
+        <label class="up-field">
+          <span>Full name *</span>
+          <input type="text" id="upFieldName" required autocomplete="off">
+        </label>
+        <div class="up-field-row">
+          <label class="up-field">
+            <span>Phone *</span>
+            <input type="tel" id="upFieldPhone" required autocomplete="off">
+          </label>
+          <label class="up-field">
+            <span>Email</span>
+            <input type="email" id="upFieldEmail" autocomplete="off">
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="up-fieldset">
+        <legend>Organization</legend>
+        <p class="up-muted">Adding an employee does not create login access. Link a login account and assign its role separately in People &gt; Users.</p>
+        <label class="up-field">
+          <span>Organization job title</span>
+          <select id="upFieldOrgRole"></select>
+        </label>
+      </fieldset>
+
+      <fieldset class="up-fieldset">
+        <legend>Domain</legend>
+        <div class="up-field-row">
+          <label class="up-field" id="upFieldModuleWrap">
+            <span>Module *</span>
+            <select id="upFieldModule" required></select>
+          </label>
+          <label class="up-field">
+            <span>Job function *</span>
+            <select id="upFieldRole" required></select>
+          </label>
+        </div>
+        <label class="up-field" id="upCustomRoleWrap" hidden>
+          <span>Custom role name</span>
+          <input type="text" id="upFieldCustomRole" autocomplete="off">
+        </label>
+        <div class="up-field-row">
+          <label class="up-field">
+            <span>Operating unit</span>
+            <select id="upFieldUnit"></select>
+          </label>
+          <label class="up-field">
+            <span>Reports to</span>
+            <select id="upFieldReportsTo"><option value="">— None —</option></select>
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset class="up-fieldset">
+        <legend>Employment</legend>
+        <div class="up-field-row">
+          <label class="up-field">
+            <span>Start date</span>
+            <input type="date" id="upFieldStartDate">
+          </label>
+          <label class="up-field">
+            <span>End date</span>
+            <input type="date" id="upFieldEndDate">
+          </label>
+        </div>
+        <label class="up-field">
+          <span>Employment type *</span>
+          <select id="upFieldEmploymentType" required></select>
+        </label>
+      </fieldset>
+
+      <!-- Compensation: hidden entirely for employment types with no pay (progressive disclosure, spec §44) -->
+      <fieldset class="up-fieldset" id="upCompensationFieldset">
+        <legend>Compensation</legend>
+        <div class="up-field-row">
+          <label class="up-field">
+            <span>Payment basis</span>
+            <select id="upFieldPaymentBasis"></select>
+          </label>
+          <label class="up-field">
+            <span>Payment frequency</span>
+            <select id="upFieldPaymentFrequency"></select>
+          </label>
+        </div>
+        <div class="up-field-row">
+          <label class="up-field">
+            <span id="upAmountLabel">Amount</span>
+            <input type="number" min="0" step="0.01" id="upFieldPaymentAmount">
+            <small id="upContractAmountHint" hidden>Optional default for this employee. Construction activities can use this amount or set a different amount when assigning the contract.</small>
+          </label>
+          <label class="up-field">
+            <span>Payment method</span>
+            <select id="upFieldPaymentMethod"></select>
+          </label>
+        </div>
+        <label class="up-field" id="upPaymentDayWrap">
+          <span>Scheduled payment day</span>
+          <input type="number" min="1" max="31" id="upFieldPaymentDay" placeholder="e.g. 28">
+        </label>
+        <label class="up-field">
+          <span>Payment account / number</span>
+          <input type="text" id="upFieldPaymentAccount" maxlength="150" autocomplete="off">
+        </label>
+        <label class="up-field">
+          <span>Payment notes</span>
+          <textarea id="upFieldPaymentNotes" rows="2" maxlength="1000"></textarea>
+        </label>
+      </fieldset>
+
+      <div class="up-modal-footer">
+        <button type="button" class="up-btn up-btn-secondary" data-action="close-form">Cancel</button>
+        <button type="submit" class="up-btn up-btn-primary" id="upFormSubmitBtn">Save person</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ========================= ATTENDANCE MODAL ======================= -->
+  <div id="upAttendanceOverlay" class="up-overlay" hidden></div>
+  <div id="upAttendanceModal" class="up-modal" hidden role="dialog" aria-label="Attendance" aria-hidden="true">
+    <div class="up-modal-header">
+      <div>
+        <h2>Attendance</h2>
+        <p id="upAttendancePeriodLabel" class="up-muted">—</p>
+      </div>
+      <button type="button" class="up-icon-btn" data-action="close-attendance" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="up-modal-body">
+      <div class="up-attendance-legend">
+        <span><i class="up-dot up-dot-present"></i> Present</span>
+        <span><i class="up-dot up-dot-absent"></i> Absent</span>
+        <span><i class="up-dot up-dot-leave"></i> Leave</span>
+        <span><i class="up-dot up-dot-late"></i> Late</span>
+        <span><i class="up-dot up-dot-unmarked"></i> Unmarked</span>
+      </div>
+      <div id="upAttendanceGrid" class="up-attendance-grid"></div>
+      <p class="up-muted up-hint up-attendance-modal-hint">Click a day to cycle through Present → Absent → Leave → Late → Unmarked.</p>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="close-attendance">Done</button>
+    </div>
+  </div>
+
+  <!-- ========================= PAYMENT MODAL ========================== -->
+  <div id="upPaymentOverlay" class="up-overlay" hidden></div>
+  <div id="upPaymentModal" class="up-modal" hidden role="dialog" aria-label="Prepare payment" aria-hidden="true">
+    <div class="up-modal-header">
+      <div>
+        <h2>Prepare payment</h2>
+        <p id="upPaymentPeriodLabel" class="up-muted">—</p>
+      </div>
+      <button type="button" class="up-icon-btn" data-action="close-payment" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="up-modal-body">
+      <div id="upEarlyPaymentFields" class="up-early-payment-fields" hidden>
+        <p class="up-early-payment-note">This pay period has not ended. Choose how to record this early transaction.</p>
+        <label class="up-field">
+          <span>Payment type</span>
+          <select id="upPaymentType">
+            <option value="advance">Advance</option>
+            <option value="award">Award / bonus</option>
+            <option value="loan">Loan</option>
+          </select>
+        </label>
+        <label class="up-field">
+          <span>Amount paid now (KES)</span>
+          <input id="upPaymentAmountNow" type="number" min="0.01" step="0.01">
+        </label>
+        <label class="up-field up-inline-check" id="upEarlyPaymentDeductWrap">
+          <input id="upEarlyPaymentDeduct" type="checkbox">
+          <span>Deduct this amount from this pay period's remaining payable</span>
+        </label>
+        <label class="up-field">
+          <span>Payment note</span>
+          <input id="upEarlyPaymentNote" type="text" maxlength="255" placeholder="Optional reason or reference">
+        </label>
+      </div>
+      <div id="upContractPaymentFields" class="up-contract-payment-fields" hidden>
+        <p class="up-early-payment-note">Completed activities can be settled. Incomplete activities are excluded unless you explicitly select an early payment; early payments reduce the balance due when that activity is completed.</p>
+        <div id="upContractCreditSummary" class="up-contract-credit"></div>
+        <div id="upContractPaymentCreditPreview" class="up-contract-credit-preview" aria-live="polite"></div>
+        <div id="upContractActivityList" class="up-contract-activity-list"></div>
+        <label class="up-field up-inline-check up-contract-credit-toggle">
+          <input id="upApplyContractCredit" type="checkbox">
+          <span><strong>Use available contract credit</strong><small>Apply existing credit to reduce cash due. Remaining credit stays on the employee.</small></span>
+        </label>
+        <label class="up-field">
+          <span>Overpayment handling</span>
+          <select id="upContractOverdraftAction">
+            <option value="carry_forward">Carry forward as employee contract credit</option>
+            <option value="discard">Discard excess (recorded in payment history)</option>
+          </select>
+        </label>
+      </div>
+      <div id="upSalaryPeriodFields" class="up-salary-period-fields">
+        <p class="up-muted">Choose the exact unpaid period being settled. You can record more than one payment against a period.</p>
+        <div class="up-period-inputs">
+          <label class="up-field"><span>Period start</span><input id="upPaymentPeriodStart" type="date"></label>
+          <label class="up-field"><span>Period end</span><input id="upPaymentPeriodEnd" type="date"></label>
+        </div>
+        <label class="up-field">
+          <span>Salary amount paid now (KES)</span>
+          <input id="upSalaryAmountNow" type="number" min="0" step="0.01">
+        </label>
+        <label class="up-field up-inline-check">
+          <input id="upApplyPayrollCredit" type="checkbox">
+          <span>Apply available payroll credit</span>
+        </label>
+        <label class="up-field">
+          <span>Overpayment handling</span>
+          <select id="upPayrollOverdraftAction">
+            <option value="carry_forward">Carry forward as payroll credit</option>
+            <option value="discard">Discard excess (recorded in payment history)</option>
+          </select>
+        </label>
+      </div>
+      <div id="upPaymentSummary" class="up-payment-summary"></div>
+
+      <div class="up-deductions">
+        <div class="up-deductions-header">
+          <h3>Other deductions</h3>
+          <button type="button" class="up-btn up-btn-ghost up-btn-sm" data-action="add-deduction">+ Add deduction</button>
+        </div>
+        <div id="upDeductionsList" class="up-deductions-list"></div>
+      </div>
+
+      <div id="upPaymentTotals" class="up-payment-totals"></div>
+      <label class="up-field up-inline-check up-ignore-rules">
+        <input id="upPaymentIgnoreRules" type="checkbox">
+        <span>Ignore attendance deduction rules for this payment</span>
+      </label>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="close-payment">Cancel</button>
+      <button type="button" class="up-btn up-btn-primary" data-action="review-payment">Review payment</button>
+    </div>
+  </div>
+
+  <!-- ==================== PAYMENT REVIEW / CONFIRM ==================== -->
+  <div id="upReviewOverlay" class="up-overlay" hidden></div>
+  <div id="upReviewModal" class="up-modal" hidden role="dialog" aria-label="Review payment" aria-hidden="true">
+    <div class="up-modal-header">
+      <h2>Review payment</h2>
+      <button type="button" class="up-icon-btn" data-action="close-review" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="up-modal-body">
+      <div id="upReviewBody"></div>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="close-review">Cancel</button>
+      <button type="button" class="up-btn up-btn-primary" data-action="confirm-payment">Confirm payment</button>
+    </div>
+  </div>
+
+  <div id="upContractAmountOverlay" class="up-overlay" hidden></div>
+  <div id="upContractAmountModal" class="up-modal up-modal-sm" hidden role="dialog" aria-label="Set contract payment amount" aria-hidden="true">
+    <div class="up-modal-header">
+      <div>
+        <h2>Enter payment amount</h2>
+        <p id="upContractAmountTitle" class="up-muted"></p>
+      </div>
+      <button type="button" class="up-icon-btn" data-action="close-contract-amount" aria-label="Close">&times;</button>
+    </div>
+    <div class="up-modal-body">
+      <div id="upContractAmountDetails" class="up-contract-amount-details"></div>
+      <label class="up-field">
+        <span>Cash amount to pay now (KES)</span>
+        <input id="upContractAmountInput" type="number" min="0" step="0.01" inputmode="decimal">
+      </label>
+      <div id="upContractAmountPreview" class="up-contract-amount-preview" aria-live="polite"></div>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="close-contract-amount">Cancel</button>
+      <button type="button" class="up-btn up-btn-primary" data-action="save-contract-amount">Save amount</button>
+    </div>
+  </div>
+
+  <div id="upContractWarningOverlay" class="up-overlay" hidden></div>
+  <div id="upContractWarningModal" class="up-modal up-modal-sm up-contract-warning" hidden role="alertdialog" aria-label="Contract overpayment warning" aria-hidden="true">
+    <div class="up-modal-body">
+      <h2 id="upContractWarningTitle">Payment exceeds contract total</h2>
+      <p id="upContractWarningBody" class="up-muted"></p>
+      <p class="up-muted">If you continue, any excess will be handled using the selected overpayment rule and recorded in the payment history.</p>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="cancel-contract-warning">Go back</button>
+      <button type="button" class="up-btn up-btn-danger" data-action="confirm-contract-warning">Continue anyway</button>
+    </div>
+  </div>
+
+  <!-- ======================= DELETE CONFIRMATION ====================== -->
+  <div id="upConfirmOverlay" class="up-overlay" hidden></div>
+  <div id="upConfirmModal" class="up-modal up-modal-sm" hidden role="alertdialog" aria-label="Confirm delete" aria-hidden="true">
+    <div class="up-modal-body">
+      <h2 id="upConfirmTitle">Delete this person?</h2>
+      <p id="upConfirmBody" class="up-muted">This will remove the person from the active organization directory.</p>
+    </div>
+    <div class="up-modal-footer">
+      <button type="button" class="up-btn up-btn-secondary" data-action="cancel-confirm">Cancel</button>
+      <button type="button" class="up-btn up-btn-danger" data-action="confirm-delete">Delete</button>
+    </div>
+  </div>
+
+  <!-- Toast for lightweight feedback ("Saving…", errors, success) -->
+  <div id="upToast" class="up-toast" hidden></div>
+
+</section>
+
+<style>
+  /* ==========================================================================
+     UOMS People page — scoped styles (all selectors prefixed .up- / #up to
+     avoid leaking into the rest of the dashboard shell).
+     ========================================================================== */
+
+  #employeesPage {
+    --up-bg: #f7f8fa;
+    --up-surface: #ffffff;
+    --up-border: #e5e7eb;
+    --up-text: #111827;
+    --up-muted: #6b7280;
+    --up-primary: #4f46e5;
+    --up-primary-dark: #4338ca;
+    --up-primary-soft: #eef2ff;
+    --up-danger: #dc2626;
+    --up-danger-soft: #fef2f2;
+    --up-success: #16a34a;
+    --up-warning: #d97706;
+    --up-radius: 10px;
+    --up-radius-lg: 16px;
+    --up-shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --up-shadow-lg: 0 10px 30px rgba(16,24,40,.14);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    color: var(--up-text);
+    /*max-width: 1180px;*/
+    margin: 0 auto;
+    padding: 21px 2px 80px;
+  }
+  #employeesPage .up-construction-return { position:fixed; z-index:30; right:24px; bottom:24px; display:inline-flex; align-items:center; gap:8px; padding:11px 16px; border:1px solid #c7d2fe; border-radius:999px; background:#fff; color:#3730a3; box-shadow:0 8px 28px rgba(20,30,60,.18); font-weight:700; cursor:pointer; }
+  #employeesPage .up-construction-return:hover { background:#eef2ff; }
+  #employeesPage .up-select:disabled { opacity:.62; cursor:not-allowed; }
+  @media (max-width:600px) { #employeesPage .up-construction-return { right:12px; bottom:12px; } }
+  .up-att-cell.up-att-disabled { cursor: not-allowed; opacity: .48; background: #f8fafc; }
+
+  #employeesPage *, #employeesPage *::before, #employeesPage *::after { box-sizing: border-box; }
+
+  @keyframes upFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes upSlideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes upScaleIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+  @keyframes upShimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+  @keyframes upSpin { to { transform: rotate(360deg); } }
+
+  /* ---------- header ---------- */
+  .up-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; animation: upFadeIn .25s ease; }
+  .up-header > div:not(.up-mode-controls) { order: 0; margin-right: auto; }
+  .up-header > [data-action="start-cash-group"],
+  .up-header > [data-action="open-payroll-settings"] { order: 1; }
+  .up-mode-controls { display: flex; gap: 8px; align-items: center; order: 2; }
+  .up-header > [data-action="open-add-person"] { order: 3; }
+  .up-btn-mode { background: #fff; color: #334155; border-color: #cbd5e1; box-shadow: 0 1px 2px rgba(15,23,42,.06); }
+  .up-btn-mode:hover { background: #f1f5f9; border-color: #94a3b8; }
+  .up-btn-mode[aria-pressed="true"] { color: #fff; background: #1d4ed8; border-color: #1d4ed8; box-shadow: 0 0 0 3px #dbeafe, 0 5px 14px rgba(29,78,216,.22); }
+  .up-btn-secondary[aria-pressed="true"] { color: #1d4ed8; background: #eff6ff; border-color: #93c5fd; box-shadow: 0 0 0 3px #dbeafe; }
+  .up-title { font-size: 26px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .up-subtitle { margin: 0; color: var(--up-muted); font-size: 14.5px; }
+
+  /* ---------- buttons ---------- */
+  .up-btn {
+    display: inline-flex; align-items: center; gap: 6px; justify-content: center;
+    border-radius: var(--up-radius); border: 1px solid transparent; cursor: pointer;
+    font-size: 14px; font-weight: 600; padding: 9px 16px; white-space: nowrap;
+    transition: background-color .15s ease, border-color .15s ease, transform .1s ease, box-shadow .15s ease;
+  }
+  .up-btn:active { transform: translateY(1px); }
+  .up-btn:focus-visible { outline: 2px solid var(--up-primary); outline-offset: 2px; }
+  .up-btn-primary { background: var(--up-primary); color: #fff; box-shadow: var(--up-shadow); }
+  .up-btn-primary:hover { background: var(--up-primary-dark); }
+  .up-btn-primary:disabled { opacity: .6; cursor: default; }
+  .up-btn-secondary { background: #fff; color: var(--up-text); border-color: var(--up-border); }
+  .up-btn-secondary:hover { background: #f9fafb; }
+  .up-btn-ghost { background: transparent; color: var(--up-primary); border-color: transparent; padding: 6px 10px; }
+  .up-btn-ghost:hover { background: var(--up-primary-soft); }
+  .up-btn-danger { background: var(--up-danger); color: #fff; }
+  .up-btn-danger:hover { background: #b91c1c; }
+  .up-btn-sm { padding: 6px 10px; font-size: 13px; }
+  .up-icon-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    width: 34px; height: 34px; border-radius: 8px; border: 1px solid transparent;
+    background: transparent; color: var(--up-muted); cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: background-color .15s ease;
+  }
+  .up-icon-btn:hover { background: #f3f4f6; color: var(--up-text); }
+  .up-icon-btn:focus-visible { outline: 2px solid var(--up-primary); outline-offset: 2px; }
+
+  /* ---------- toolbar ---------- */
+  .up-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px; animation: upFadeIn .3s ease; }
+  .up-search {
+    flex: 1 1 260px; display: flex; align-items: center; gap: 8px;
+    max-height: fit-content;
+    background: var(--up-surface); border: 1px solid var(--up-border); border-radius: var(--up-radius);
+    padding: 9px 12px; color: var(--up-muted); transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .up-search:focus-within { border-color: var(--up-primary); box-shadow: 0 0 0 3px var(--up-primary-soft); }
+  .up-search input { border: none; outline: none; flex: 1; font-size: 14px; background: transparent; color: var(--up-text); }
+  .up-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .up-select {
+    appearance: none; -webkit-appearance: none;
+    background: var(--up-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E") no-repeat right 10px center;
+    border: 1px solid var(--up-border); border-radius: var(--up-radius); padding: 8px 30px 8px 12px;
+    font-size: 13.5px; color: var(--up-text); cursor: pointer; transition: border-color .15s ease;
+  }
+  .up-select:hover { border-color: #d1d5db; }
+  .up-select:focus-visible { outline: 2px solid var(--up-primary); outline-offset: 1px; }
+
+  /* ---------- states ---------- */
+  .up-state { text-align: center; padding: 60px 20px; color: var(--up-muted); animation: upFadeIn .2s ease; }
+  .up-state p { margin: 4px 0; }
+  .up-muted { color: var(--up-muted); font-size: 13.5px; }
+  .up-spinner {
+    width: 28px; height: 28px; margin: 0 auto 14px; border-radius: 50%;
+    border: 3px solid var(--up-border); border-top-color: var(--up-primary);
+    animation: upSpin .7s linear infinite;
+  }
+
+  /* ---------- people list / groups ---------- */
+  .up-people-list { display: flex; flex-direction: column; gap: 22px; }
+  .up-group { animation: upSlideUp .25s ease; }
+  .up-group-header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding: 4px 2px 10px; border-bottom: 1px solid var(--up-border); margin-bottom: 10px;
+  }
+  .up-group-title { font-size: 15.5px; font-weight: 700; }
+  .up-group-count { font-size: 12.5px; color: var(--up-muted); font-weight: 500; }
+  .up-subgroup-title { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--up-muted); font-weight: 700; margin: 14px 0 8px 2px; }
+
+  .up-person-row {
+    display: flex; align-items: center; gap: 14px; background: var(--up-surface);
+    border: 1px solid var(--up-border); border-radius: var(--up-radius-lg); padding: 12px 14px;
+    margin-bottom: 8px; cursor: pointer; box-shadow: var(--up-shadow); transition: box-shadow .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .up-person-row:hover { border-color: #d1d5db; box-shadow: var(--up-shadow-lg); transform: translateY(-1px); }
+  .up-person-row:focus-visible { outline: 2px solid var(--up-primary); outline-offset: 2px; }
+  .up-avatar {
+    flex-shrink: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--up-primary-soft);
+    color: var(--up-primary-dark); display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px;
+  }
+  .up-person-main { flex: 1; min-width: 0; }
+  .up-person-name { font-weight: 650; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .up-person-meta { font-size: 13px; color: var(--up-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .up-person-contact { display: none; font-size: 12.5px; color: var(--up-muted); text-align: right; }
+  .up-person-tags { display: flex; gap: 6px; flex-shrink: 0; }
+  .up-person-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .up-badge {
+    display: inline-flex; align-items: center; font-size: 11.5px; font-weight: 650; border-radius: 999px;
+    padding: 3px 9px; white-space: nowrap;
+  }
+  .up-badge-neutral { background: #f3f4f6; color: #374151; }
+  .up-badge-active { background: #ecfdf5; color: #047857; }
+  .up-badge-inactive { background: #f3f4f6; color: #6b7280; }
+  .up-badge-suspended { background: #fef2f2; color: #b91c1c; }
+
+  /* ---------- overlay / modal / drawer shared ---------- */
+  .up-overlay {
+    position: fixed; top: var(--up-content-top, 0px); left: var(--up-content-left, 0px);
+    width: var(--up-content-width, 100vw); height: var(--up-content-height, 100vh);
+    background: rgba(17,24,39,.45); z-index: 60; animation: upFadeIn .15s ease;
+  }
+  .up-drawer {
+    position: fixed; top: var(--up-content-top, 80px); right: calc(100vw - var(--up-content-left, 0px) - var(--up-content-width, 100vw));
+    bottom: calc(100vh - var(--up-content-top, 80px) - var(--up-content-height, 100vh));
+    width: 460px; max-width: 92vw; background: var(--up-surface);
+    z-index: 61; max-width: min(92vw, var(--up-content-width, 100vw)); box-shadow: -12px 0 40px rgba(0,0,0,.18); display: flex; flex-direction: column;
+    animation: upSlideUp .22s ease; overflow: hidden;
+  }
+  .up-drawer-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 20px 20px 12px; border-bottom: 1px solid var(--up-border); }
+  .up-drawer-name { margin: 0; font-size: 19px; font-weight: 700; }
+  .up-drawer-actions { display: flex; gap: 8px; padding: 14px 20px; border-bottom: 1px solid var(--up-border); flex-wrap: wrap; align-items: center; }
+  .up-drawer-body { padding: 18px 20px 40px; overflow-y: auto; flex: 1; }
+
+  .up-modal {
+    position: fixed;
+    top: calc(var(--up-content-top, 0px) + var(--up-content-height, 100vh) / 2);
+    left: calc(var(--up-content-left, 0px) + var(--up-content-width, 100vw) / 2);
+    transform: translate(-50%, -50%);
+    width: 620px;
+    max-width: min(94vw, var(--up-content-width, 100vw));
+    max-height: min(88vh, var(--up-content-height, 100vh));
+    background: var(--up-surface);
+    border-radius: var(--up-radius-lg);
+    z-index: 61;
+    box-shadow: var(--up-shadow-lg);
+    display: flex;
+    flex-direction: column;
+    animation: upScaleIn .18s ease;
+    overflow: hidden;
+}
+
+  /* IMPORTANT: hidden must always win over modal/drawer display rules */
+#employeesPage [hidden] {
+    display: none !important;
+}
+
+/* Explicitly protect modal/overlay visibility */
+#employeesPage .up-modal[hidden],
+#employeesPage .up-drawer[hidden],
+#employeesPage .up-overlay[hidden],
+#employeesPage .up-toast[hidden] {
+    display: none !important;
+}
+
+/* Only display a modal when it is explicitly opened */
+#employeesPage .up-modal:not([hidden]) {
+    display: flex;
+}
+
+#employeesPage .up-drawer:not([hidden]) {
+    display: flex;
+}
+  .up-modal-sm { width: 420px; }
+  .up-modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 20px; border-bottom: 1px solid var(--up-border); }
+  .up-modal-header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+  .up-modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
+  .up-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--up-border); }
+  .up-period-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .up-contract-credit { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid #bfdbfe; border-radius: 12px; background: #eff6ff; color: #1e3a8a; }
+  .up-contract-credit span, .up-contract-credit-toggle small { color: #475569; font-size: 12px; }
+  .up-contract-credit-preview { display: grid; gap: 6px; margin: 10px 0; padding: 11px 13px; border: 1px solid var(--up-border); border-radius: 12px; background: #f8fafc; font-size: 12px; }
+  .up-contract-credit-preview > div, .up-contract-amount-details > div, .up-contract-amount-preview > div { display: flex; justify-content: space-between; gap: 12px; }
+  .up-contract-credit-preview strong, .up-contract-amount-details strong, .up-contract-amount-preview strong { font-variant-numeric: tabular-nums; }
+  .up-contract-credit-preview.has-credit, .up-contract-amount-preview.is-credit { border-color: #93c5fd; background: #eff6ff; color: #1e40af; }
+  .up-contract-credit-preview.has-overdraft, .up-contract-amount-preview.is-overdraft { border-color: #fca5a5; background: #fff1f2; color: #9f1239; }
+  .up-contract-credit-preview.has-carry-forward, .up-contract-amount-preview.is-carry-forward { border-color: #c4b5fd; background: #f5f3ff; color: #5b21b6; }
+  .up-contract-overdraft-callout, .up-contract-review-carry, .up-contract-history-carry { color: #9a3412; font-weight: 650; }
+  .up-contract-overdraft-discard, .up-contract-review-discard, .up-contract-history-discard { color: #b91c1c; font-weight: 650; }
+  .up-contract-credit-toggle { display: flex; align-items: flex-start; gap: 11px; margin: 10px 0; padding: 12px; border: 1px solid #bfdbfe; border-radius: 12px; background: #f8fbff; cursor: pointer; }
+  .up-contract-credit-toggle input, .up-contract-early-option input { appearance: none; flex: 0 0 19px; width: 19px; height: 19px; margin: 1px 0 0; border: 1.5px solid #94a3b8; border-radius: 5px; background: #fff; cursor: pointer; }
+  .up-contract-credit-toggle input:checked, .up-contract-early-option input:checked { border-color: #2563eb; background: #2563eb; box-shadow: inset 0 0 0 4px #fff; }
+  .up-contract-credit-toggle input:focus-visible, .up-contract-early-option input:focus-visible { outline: 3px solid #bfdbfe; outline-offset: 2px; }
+  .up-contract-credit-toggle > span { display: grid; gap: 3px; }
+  .up-contract-activity-list { display: grid; gap: 10px; max-height: 310px; overflow-y: auto; margin: 12px 0; padding: 2px; }
+  .up-contract-activity { display: grid; grid-template-columns: minmax(145px, .7fr) minmax(0, 1.6fr) minmax(125px, .65fr); gap: 12px; align-items: start; padding: 13px; border: 1px solid var(--up-border); border-radius: 14px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .up-contract-activity.is-incomplete { border-left: 4px solid #f59e0b; background: #fffdf7; }
+  .up-contract-activity-main, .up-contract-activity-select, .up-contract-amount-control { display: grid; gap: 7px; min-width: 0; }
+  .up-contract-activity-main > strong { color: #0f172a; font-size: 13px; }
+  .up-contract-activity small { display: block; color: var(--up-muted); margin-top: 3px; line-height: 1.4; }
+  .up-contract-activity-select { position: relative; }
+  .up-contract-activity-select > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .up-check-card { display: flex; align-items: flex-start; gap: 9px; cursor: pointer; }
+  .up-check-indicator { display: grid; place-items: center; flex: 0 0 19px; width: 19px; height: 19px; border: 1.5px solid #94a3b8; border-radius: 6px; background: #fff; }
+  .up-contract-select:checked + .up-check-card .up-check-indicator { border-color: #2563eb; background: #2563eb; box-shadow: inset 0 0 0 4px #fff; }
+  .up-contract-select:focus-visible + .up-check-card .up-check-indicator { outline: 3px solid #bfdbfe; outline-offset: 2px; }
+  .up-contract-select:disabled + .up-check-card { cursor: not-allowed; opacity: .48; }
+  .up-check-copy { display: grid; gap: 2px; }
+  .up-check-copy strong { color: #334155; font-size: 11px; }
+  .up-contract-early-option { display: flex; align-items: flex-start; gap: 9px; margin-top: 6px; padding: 9px; border: 1px solid #fed7aa; border-radius: 10px; background: #fff7ed; color: #9a3412; font-size: 12px; cursor: pointer; }
+  .up-contract-early-option > span { display: grid; gap: 2px; }
+  .up-contract-early-option strong { color: #9a3412; font-size: 11px; }
+  .up-contract-amount-control { justify-items: stretch; }
+  .up-contract-amount-label { color: #334155; font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .up-contract-status-complete { color: #047857; font-weight: 650; }
+  .up-contract-status-pending { color: #b45309; font-weight: 650; }
+  .up-contract-history { display: grid; gap: 6px; margin-top: 7px; }
+  .up-contract-history-entry { display: grid; gap: 3px; padding: 8px 10px; border-left: 3px solid #10b981; border-radius: 7px; background: #ecfdf5; color: #065f46; font-size: 11px; }
+  .up-contract-history-entry.is-early { border-left-color: #f59e0b; background: #fffbeb; color: #92400e; }
+  .up-contract-history-entry.is-carry-forward { border-left-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; }
+  .up-contract-history-heading { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+  .up-contract-history-heading time { font-weight: 500; }
+  .up-contract-history-credit { color: #1d4ed8; }
+  .up-contract-history-empty { color: #94a3b8; font-size: 11px; }
+  .up-contract-amount-details { display: grid; gap: 9px; margin-bottom: 15px; padding: 12px; border: 1px solid var(--up-border); border-radius: 12px; background: #f8fafc; font-size: 12px; }
+  .up-contract-amount-details > div.is-credit { color: #1d4ed8; }
+  .up-contract-amount-preview { display: grid; gap: 7px; margin-top: 12px; padding: 12px; border: 1px solid var(--up-border); border-radius: 12px; font-size: 12px; }
+  .up-contract-overdraft-callout { display: flex; justify-content: space-between; gap: 12px; padding: 8px; border-radius: 8px; background: #ffedd5; }
+  .up-contract-review-row { padding: 10px 12px; border-left: 4px solid #10b981; border-radius: 8px; background: #ecfdf5; color: #065f46; }
+  .up-contract-review-row.is-early { border-left-color: #f59e0b; background: #fffbeb; color: #92400e; }
+  .up-contract-review-row.is-carry-forward { border-left-color: #8b5cf6; background: #f5f3ff; color: #5b21b6; }
+  .up-contract-review-heading, .up-contract-review-values { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; }
+  .up-contract-review-heading > span { font-size: 11px; font-weight: 650; }
+  .up-contract-review-values { margin-top: 5px; font-size: 11px; }
+  .up-contract-review-values .is-credit { color: #1d4ed8; }
+  .up-contract-review-total-overdraft { padding: 9px 12px; border: 1px solid #fdba74; border-radius: 9px; background: #fff7ed; color: #9a3412; font-weight: 700; }
+  .up-contract-review-total-overdraft.is-carry-forward { border-color: #c4b5fd; background: #f5f3ff; color: #5b21b6; }
+  .up-contract-review-total-overdraft.is-discarded { border-color: #fecaca; background: #fef2f2; color: #991b1b; }
+  .up-contract-warning .up-modal-body { border-top: 5px solid #ef4444; }
+  .up-contract-warning h2 { color: #991b1b; }
+  .up-contract-warning #upContractWarningBody { margin: 12px 0; padding: 11px 12px; border: 1px solid #fecaca; border-radius: 10px; background: #fef2f2; color: #991b1b; font-weight: 650; }
+  /* ---------- detail sections (person drawer) ---------- */
+  .up-section { margin-bottom: 22px; }
+  .up-section-title { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--up-muted); font-weight: 700; margin: 0 0 10px; }
+  .up-dl { display: grid; grid-template-columns: 1fr; gap: 0; border: 1px solid var(--up-border); border-radius: var(--up-radius); overflow: hidden; }
+  .up-dl-row { display: grid; grid-template-columns: 40% 60%; padding: 9px 12px; font-size: 13.5px; border-bottom: 1px solid var(--up-border); }
+  .up-dl-row:last-child { border-bottom: none; }
+  .up-dl-row:nth-child(odd) { background: #fafafa; }
+  .up-dl-label { color: var(--up-muted); }
+  .up-dl-value { font-weight: 550; text-align: right; word-break: break-word; }
+
+  .up-attendance-summary { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .up-attendance-pill { text-align: center; border: 1px solid var(--up-border); border-radius: var(--up-radius); padding: 10px 4px; }
+  .up-attendance-pill .num { font-size: 17px; font-weight: 700; display: block; }
+  .up-attendance-pill .lbl { font-size: 11px; color: var(--up-muted); }
+
+  .up-payment-history-item { border: 1px solid var(--up-border); border-radius: var(--up-radius); padding: 10px 12px; margin-bottom: 8px; }
+  .up-payment-history-item .row1 { display: flex; justify-content: space-between; font-weight: 650; font-size: 13.5px; }
+  .up-payment-history-item .row2 { display: flex; justify-content: space-between; color: var(--up-muted); font-size: 12.5px; margin-top: 3px; }
+
+  /* ---------- forms ---------- */
+  .up-fieldset { border: none; padding: 0; margin: 0 0 18px; }
+  .up-fieldset legend { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--up-muted); font-weight: 700; padding: 0 0 8px; width: 100%; }
+  .up-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 13px; color: var(--up-muted); flex: 1; }
+  .up-field-row { display: flex; gap: 12px; }
+  .up-field-row .up-field { min-width: 0; }
+  .up-field input, .up-field select {
+    border: 1px solid var(--up-border); border-radius: 8px; padding: 9px 11px; font-size: 14px; color: var(--up-text);
+    background: #fff; transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .up-field textarea { border: 1px solid var(--up-border); border-radius: 8px; padding: 9px 11px; font: inherit; color: var(--up-text); resize: vertical; }
+  .up-field input:focus, .up-field select:focus {
+    outline: none; border-color: var(--up-primary); box-shadow: 0 0 0 3px var(--up-primary-soft);
+  }
+
+  /* ---------- attendance grid ---------- */
+  .up-attendance-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--up-muted); margin-bottom: 14px; }
+  .up-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .up-dot-present { background: #16a34a; }
+  .up-dot-absent { background: #dc2626; }
+  .up-dot-leave { background: #d97706; }
+  .up-dot-late { background: #2563eb; }
+  .up-dot-unmarked { background: #d1d5db; }
+
+  .up-attendance-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .up-att-cell {
+    border: 1px solid var(--up-border); border-radius: 8px; padding: 8px 4px; text-align: center; cursor: pointer;
+    font-size: 12.5px; user-select: none; transition: background-color .15s ease, border-color .15s ease;
+  }
+  .up-att-cell:hover { border-color: #9ca3af; }
+  .up-att-cell .dow { color: var(--up-muted); font-size: 10.5px; display: block; margin-bottom: 3px; }
+  .up-att-cell .dnum { font-weight: 700; display: block; margin-bottom: 4px; }
+  .up-att-cell .status-label { font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .up-att-hours { display: block; width: 100%; min-width: 0; margin-top: 5px; padding: 3px; border: 1px solid var(--up-border); border-radius: 5px; font-size: 11px; }
+  .up-att-present { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+  .up-att-absent { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+  .up-att-leave { background: #fffbeb; border-color: #fde68a; color: #b45309; }
+  .up-att-late { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+  .up-att-unmarked { background: #f9fafb; color: #9ca3af; }
+  .up-att-cell.up-att-today { outline: 2px solid #4f46e5; outline-offset: 1px; box-shadow: inset 0 0 0 999px rgba(79,70,229,.08); position: relative; z-index: 1; font-weight: 700; }
+  .up-hint { margin-top: 12px; }
+
+  /* ---------- payment modal ---------- */
+  .up-payment-summary { border: 1px solid var(--up-border); border-radius: var(--up-radius); padding: 14px; margin-bottom: 16px; background: #fafafa; }
+  .up-payment-summary .line { display: flex; justify-content: space-between; font-size: 13.5px; padding: 4px 0; }
+  .up-payment-summary .line.total { font-weight: 700; border-top: 1px dashed var(--up-border); margin-top: 6px; padding-top: 8px; }
+  .up-payment-summary .explain { color: var(--up-muted); font-size: 12.5px; margin-top: 8px; }
+
+  .up-deductions { margin-bottom: 16px; }
+  .up-deductions-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .up-deductions-header h3 { font-size: 13px; margin: 0; text-transform: uppercase; letter-spacing: .04em; color: var(--up-muted); }
+  .up-deduction-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .up-deduction-row select, .up-deduction-row input { border: 1px solid var(--up-border); border-radius: 8px; padding: 7px 9px; font-size: 13px; }
+  .up-deduction-row select { flex: 1; }
+  .up-deduction-row input[type="number"] { width: 110px; }
+  .up-deduction-row input[type="text"] { flex: 1.4; }
+
+  .up-payment-totals { border-top: 1px solid var(--up-border); padding-top: 12px; }
+  .up-payment-totals .line { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
+  .up-payment-totals .net { font-size: 16px; font-weight: 700; padding-top: 6px; }
+
+  /* ---------- toast ---------- */
+  .up-toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px;
+    font-size: 13.5px; z-index: 80; box-shadow: var(--up-shadow-lg); animation: upSlideUp .2s ease;
+  }
+  .up-toast.up-toast-error { background: var(--up-danger); }
+  .up-toast.up-toast-success { background: var(--up-success); }
+  .up-person-row.up-person-completed { border-color: #76a98b; background: #edf6f0; box-shadow: inset 4px 0 #328055, 0 1px 3px rgba(16,24,40,.06); }
+  .up-person-row.up-person-completed::after { content: "Done"; flex: 0 0 auto; align-self: center; padding: 4px 8px; border-radius: 999px; background: #d8ebdf; color: #245c3d; font-size: 11px; font-weight: 700; }
+  .up-person-row.up-person-selected { outline: 2px solid var(--up-primary); background: var(--up-primary-soft); }
+  .up-row-selection { flex: 0 0 78px; font-size: 12px; font-weight: 700; color: var(--up-primary); }
+  .up-cash-group-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 14px; margin: 0 0 16px; border: 1px solid var(--up-border); border-radius: var(--up-radius); background: var(--up-surface); }
+  .up-cash-group-toolbar > strong { flex: 1 0 100%; }
+  .up-cash-group-toolbar .up-field { flex: 1 1 170px; }
+  .up-cash-group-actions { display: flex; gap: 8px; margin-left: auto; }
+  .up-mode-hint { padding: 9px 12px; border-radius: 8px; background: var(--up-primary-soft); color: var(--up-primary-dark); }
+  .up-inline-check { display: flex; align-items: center; gap: 9px; }
+  .up-inline-check input { width: auto; }
+  #employeesPage[data-management-scope="single_domain"] #upFilterModule,
+  #employeesPage[data-management-scope="single_domain"] #upFilterGroupBy { display: none; }
+  #employeesPage[data-management-scope="single_domain"] #upFieldModuleWrap { display: none; }
+  .up-payroll-settings-grid { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  .up-payroll-settings-note { flex: 1 0 100%; margin: 0 0 4px; color: var(--up-muted); font-size: 13px; }
+  .up-payroll-settings-grid .up-field { flex: 1 1 170px; }
+  .up-payroll-rule-tabs { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; padding-bottom: 10px; border-bottom: 1px solid var(--up-border); }
+  .up-payroll-rule-tab { border: 1px solid transparent; border-radius: 8px; padding: 8px 12px; background: transparent; color: var(--up-muted); font: inherit; font-weight: 600; cursor: pointer; }
+  .up-payroll-rule-tab:hover { background: #f1f5f9; color: var(--up-text); }
+  .up-payroll-rule-tab[aria-selected="true"] { border-color: #c7d2fe; background: var(--up-primary-soft); color: var(--up-primary-dark); }
+  .up-payroll-rule-panels { flex: 1 0 100%; }
+  .up-payroll-rule-panel { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+  .up-payroll-rule-panel .up-muted { flex: 1 0 100%; margin: 0; }
+  .up-payroll-rule-panel[hidden] { display: none; }
+  .up-payroll-rule-panel .up-field { flex: 1 1 200px; }
+  .up-frequency-payment-defaults { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding-top: 14px; border-top: 1px solid var(--up-border); }
+  .up-frequency-payment-defaults > strong, .up-frequency-payment-defaults > p { flex: 1 0 100%; }
+  .up-frequency-payment-defaults > p { margin: 0; }
+  .up-frequency-payment-defaults .up-field { flex: 1 1 140px; }
+  .up-early-payment-fields { padding: 12px; margin-bottom: 16px; border: 1px solid #f2c46d; border-radius: var(--up-radius); background: #fffbeb; }
+  .up-early-payment-note { margin: 0 0 12px; color: #854d0e; font-weight: 600; }
+
+  .up-more-wrap { position: relative; margin-left: auto; }
+  .up-more-menu {
+    position: absolute; right: 0; top: 40px; background: #fff; border: 1px solid var(--up-border);
+    border-radius: var(--up-radius); box-shadow: var(--up-shadow-lg); min-width: 160px; padding: 6px; z-index: 5;
+  }
+  .up-more-menu button {
+    display: block; width: 100%; text-align: left; background: none; border: none; padding: 8px 10px;
+    font-size: 13.5px; border-radius: 6px; cursor: pointer; color: var(--up-text);
+  }
+  .up-more-menu button:hover { background: #f3f4f6; }
+  .up-more-menu button.up-danger { color: var(--up-danger); }
+
+  /* ---------- shimmer skeleton (used while a section loads) ---------- */
+  .up-skeleton {
+    height: 14px; border-radius: 6px; background: linear-gradient(90deg, #f0f0f0 0%, #f7f7f7 50%, #f0f0f0 100%);
+    background-size: 800px 100%; animation: upShimmer 1.4s infinite linear;
+  }
+
+  /* ========================== RESPONSIVE ========================== */
+  @media (min-width: 720px) {
+    .up-person-contact { display: block; }
+  }
+
+  @media (max-width: 640px) {
+    #employeesPage { padding: 16px 12px 90px; }
+    .up-header { flex-wrap: wrap; }
+    .up-header > div:not(.up-mode-controls) { flex: 1 0 100%; }
+    .up-mode-controls { order: 0; width: 100%; }
+    .up-mode-controls .up-btn { flex: 1 1 50%; white-space: normal; }
+    .up-header > .up-btn { order: 1; flex: 1 1 45%; white-space: normal; }
+    .up-toolbar { flex-direction: column; align-items: stretch; }
+    .up-filters { flex-wrap: wrap; }
+    .up-select { flex: 1 1 45%; min-width: 0; }
+    .up-person-row { flex-wrap: wrap; }
+    .up-person-actions { width: 100%; justify-content: flex-end; }
+    .up-drawer { width: var(--up-content-width, 100vw); max-width: var(--up-content-width, 100vw); }
+    .up-modal { width: var(--up-content-width, 100vw); max-width: var(--up-content-width, 100vw); max-height: var(--up-content-height, 100vh); height: var(--up-content-height, 100vh); border-radius: 0; top: var(--up-content-top, 0px); left: var(--up-content-left, 0px); transform: none; }
+    .up-contract-activity { grid-template-columns: minmax(0, 1fr); }
+    .up-contract-amount-control { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .up-contract-amount-control .up-btn { min-width: 120px; }
+    .up-dl-row { grid-template-columns: 1fr; gap: 2px; }
+    .up-dl-value { text-align: left; }
+    .up-attendance-grid { grid-template-columns: repeat(4, 1fr); }
+    .up-attendance-summary { grid-template-columns: repeat(3, 1fr); }
+    .up-field-row { flex-direction: column; gap: 0; }
+    .up-cash-group-toolbar { align-items: stretch; }
+    .up-cash-group-actions { flex: 1 0 100%; margin-left: 0; }
+    .up-cash-group-actions .up-btn { flex: 1; }
+  }
+</style>

@@ -1,0 +1,330 @@
+<!-- ACTIVE MODULES -->
+<div class="page_content">
+    <section class="modules_overview">
+        <div class="section_title">
+            <h2>Your Active Modules</h2>
+        </div>
+        <div class="modules_container">
+            <div class="module_grid" id="moduleGrid">
+                <button class="module_nav" id="scrollLeft">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                {% for module in user_modules %}
+                <div class="module_card">
+                    <div class="module_icon">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
+
+                    <h3>{{ module.name }}</h3>
+
+                    {% if module.status == "Configured" %}
+                        <p>Operational and ready for use.</p>
+                        <button onclick="openModule('{{ module.name }}', '{{module.status}}')"><i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            Open Module
+                        </button>
+
+                    {% elif module.status == "Not Configured" %}
+                        <p>Configuration is required before this module can be activated.</p>
+                            <button onclick="openModule('{{ module.name }}', '{{module.status}}')"><i class="fa-solid fa-sliders"></i>
+                                Configure Module
+                            </button>
+
+                    {% elif module.status.value == "Maintenance" %}
+                        <p>Currently undergoing maintenance and will be available once servicing is complete.</p>
+                        <button onclick="openModule('{{ module.name }}', '{{module.status.value}}')"><i class="fa-solid fa-screwdriver-wrench"></i>
+                            View Status
+                        </button>
+
+                    {% endif %}
+                    <!--button onclick="openModule('{{ module }}')">Open Module</button-->
+                </div>
+
+                {% endfor %}
+                {% if show_module_browse %}
+                <div class="module_card module_browse_card">
+                    <div class="module_icon">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
+                    <h3>Browse Modules</h3>
+                    <p>Add or manage the business modules available to your workspace.</p>
+                    <button type="button" onclick="openModuleMarketplace()">
+                        <i class="fa-solid fa-arrow-right"></i>
+                        Browse Modules
+                    </button>
+                </div>
+                {% endif %}
+                <button class="module_nav" id="scrollRight">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+            </div>
+        </div>
+    </section>
+
+
+        <!-- =====================================
+                QUICK ACTIONS
+    ====================================== -->
+    <section class="quick_actions">
+        <div class="section_title">
+            <h2>Quick Actions</h2>
+        </div>
+        <div class="quick_grid">
+            <button onclick="openCreateNew()">
+                <i class="fa-solid fa-plus"></i>
+                <span>Create New</span>
+            </button>
+                <!-- CREATE NEW MODAL -->
+                <div class="create_new_overlay" id="createNewOverlay">
+
+                <div class="create_new_modal" id="createNewModal">
+
+                    <!-- MODAL HEADER -->
+                    <div class="create_new_header">
+
+                        <!-- Back button: hidden initially -->
+                        <button
+                            class="create_back_btn"
+                            id="createBackBtn"
+                            onclick="backToCreateMenu()">
+
+                            <i class="fa-solid fa-arrow-left"></i>
+
+                        </button>
+
+                        <div class="create_header_text">
+
+                            <h2 id="createModalTitle">
+                                Create New
+                            </h2>
+
+                            <p id="createModalDescription">
+                                Choose what you would like to create.
+                            </p>
+
+                        </div>
+
+                        <!-- Close modal -->
+                        <button
+                            class="close_create_new"
+                            onclick="closeCreateNew()">
+
+                            <i class="fa-solid fa-xmark"></i>
+
+                        </button>
+
+                    </div>
+
+
+                    <!-- =================================
+                        MAIN CREATE MENU
+                    ================================== -->
+
+                    <div
+                        class="create_view active"
+                        id="createMenuView">
+
+                        <div class="create_options">
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('record')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-file-circle-plus"></i>
+                                </div>
+
+                                <div>
+                                    <h3>New Record</h3>
+                                    <p>Create a new operational record.</p>
+                                </div>
+
+                            </button>
+
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('transaction')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-arrow-right-arrow-left"></i>
+                                </div>
+
+                                <div>
+                                    <h3>New Transaction</h3>
+                                    <p>Record a new business transaction.</p>
+                                </div>
+
+                            </button>
+
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('task')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-list-check"></i>
+                                </div>
+
+                                <div>
+                                    <h3>New Task</h3>
+                                    <p>Create and assign a task.</p>
+                                </div>
+
+                            </button>
+
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('contact')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-user-plus"></i>
+                                </div>
+
+                                <div>
+                                    <h3>New Contact</h3>
+                                    <p>Add a customer, client, supplier or contact.</p>
+                                </div>
+
+                            </button>
+
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('document')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-file-circle-plus"></i>
+                                </div>
+
+                                <div>
+                                    <h3>New Document</h3>
+                                    <p>Create a new business document.</p>
+                                </div>
+
+                            </button>
+
+
+                            <button
+                                class="create_option"
+                                onclick="createItem('custom')">
+
+                                <div class="create_option_icon">
+                                    <i class="fa-solid fa-plus"></i>
+                                </div>
+
+                                <div>
+                                    <h3>More</h3>
+                                    <p>Explore additional creation options.</p>
+                                </div>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- =================================
+                        DYNAMIC CONTENT VIEW
+                    ================================== -->
+
+                    <div
+                        class="create_view"
+                        id="createContentView">
+
+                        <!-- JavaScript will insert content here -->
+
+                    </div>
+
+                </div>
+
+            </div>
+            </button>
+            <button onclick="quickAction('search')">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <span>Find Records</span>
+            </button>
+            <button onclick="quickAction('activity')">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Recent Activity</span>
+            </button>
+            <button onclick="quickAction('report')">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Generate Report</span>
+            </button>
+            <button onclick="quickAction('import')">
+                <i class="fa-solid fa-file-import"></i>
+                <span>Import Data</span>
+            </button>
+            <button onclick="quickAction('settings')">
+                <i class="fa-solid fa-sliders"></i>
+                <span>Workspace</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- OPERATIONS -->
+    <section class="operations">
+        <div class="ops_card">
+            <h3>Pending Approvals</h3>
+            <h1>18</h1>
+        </div>
+        <div class="ops_card">
+            <h3>Recent Transactions</h3>
+            <h1>145</h1>
+        </div>
+        <div class="ops_card">
+            <h3>Reports Generated</h3>
+            <h1>31</h1>
+        </div>
+        <div class="ops_card">
+            <h3>System Alerts</h3>
+            <h1>4</h1>
+        </div>
+    </section>
+
+    <!-- ALERTS -->
+    <section class="alerts">
+        <h2>Notifications & Alerts</h2>
+        <div class="alert_item">
+            Rent payment due in 3 days.
+        </div>
+        <div class="alert_item">
+            Inventory stock below threshold.
+        </div>
+        <div class="alert_item">
+            Farm activity scheduled for tomorrow.
+        </div>
+    </section>
+
+
+    <!-- ACTIVITIES -->
+    <section class="activity_section">
+        <div class="activity_header">
+            <h2>Recent Activities</h2>
+            <input
+            type="text"
+            placeholder="Search activities..."
+            id="searchInput">
+        </div>
+        {% for activity in recent_activities %}
+        <div class="activity_card">
+            <div class="activity_icon
+            {{ activity.activity_type }}">
+                {{ activity.icon }}
+            </div>
+            <div class="activity_details">
+                <h3>{{ activity.title }}</h3>
+                <p>{{ activity.description }}</p>
+                <div class="activity_meta">
+                    <span>{{ activity.module }}</span>
+                    <span>{{ activity.created_at }}</span>
+                    <span class="activity_user">By {{ activity.created_by }}</span>
+                </div>
+            </div>
+            <button class="view_btn">View</button>
+        </div>
+        {% endfor %}
+    </section>
+    </div>

@@ -1,0 +1,839 @@
+<div class="uoms-calendar" data-single-domain="{{ single_domain|lower }}">
+
+<style>
+.uoms-calendar {
+    --primary:#2563eb;
+    --primary-light:#eff6ff;
+    --border:#e2e8f0;
+    --text:#1e293b;
+    --muted:#64748b;
+    --surface:#ffffff;
+    --background:#f8fafc;
+
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    color:var(--text);
+    background:var(--background);
+    min-height:100%;
+}
+
+.uoms-calendar * {
+    box-sizing:border-box;
+}
+
+.calendar-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:15px;
+    padding:16px 20px;
+    background:white;
+    border-bottom:1px solid var(--border);
+    font-size:17px;
+}
+
+.calendar-title {
+    display:flex;
+    align-items:center;
+    gap:10px;
+}
+
+.calendar-icon {
+    width:38px;
+    height:38px;
+    border-radius:9px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:var(--primary-light);
+    color:var(--primary);
+}
+
+.calendar-title h2 {
+    font-size:18px;
+    margin:0;
+}
+
+.calendar-title p {
+    margin:2px 0 0;
+    color:var(--muted);
+    font-size:18px;
+}
+
+.calendar-actions {
+    display:flex;
+    gap:6px;
+    flex-wrap:wrap;
+}
+
+.calendar-btn {
+    border:1px solid var(--border);
+    background:white;
+    color:var(--text);
+    padding:7px 11px;
+    border-radius:7px;
+    cursor:pointer;
+    font-size:16px;
+}
+
+.calendar-btn:hover {
+    background:#f8fafc;
+}
+
+.calendar-btn.primary {
+    background:var(--primary);
+    border-color:var(--primary);
+    color:white;
+}
+
+.calendar-layout {
+    display:grid;
+    grid-template-columns:210px 1fr;
+    min-height:600px;
+}
+
+.calendar-sidebar {
+    background:white;
+    border-right:1px solid var(--border);
+    padding:14px;
+}
+
+.scope-label {
+    font-size:14px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--muted);
+    font-weight:700;
+    margin:12px 5px 6px;
+}
+
+.scope-option {
+    width:100%;
+    text-align:left;
+    border:0;
+    background:none;
+    padding:7px 9px;
+    border-radius:6px;
+    cursor:pointer;
+    font-size:14px;
+    color:var(--text);
+}
+
+.scope-option:hover,
+.scope-option.active {
+    background:var(--primary-light);
+    color:var(--primary);
+}
+
+.module-group {
+    margin-bottom:4px;
+}
+
+.unit-list {
+    display:none;
+    padding-left:12px;
+}
+
+.module-group.open .unit-list {
+    display:block;
+}
+
+.calendar-main {
+    padding:15px;
+}
+
+.calendar-toolbar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:8px;
+    margin-bottom:12px;
+}
+
+.calendar-nav {
+    display:flex;
+    align-items:center;
+    gap:5px;
+}
+
+.calendar-month {
+    font-size:18px;
+    font-weight:600;
+    min-width:130px;
+    text-align:center;
+}
+
+.calendar-view {
+    display:flex;
+    border:1px solid var(--border);
+    border-radius:7px;
+    overflow:hidden;
+}
+
+.calendar-view button {
+    border:0;
+    border-right:1px solid var(--border);
+    background:white;
+    padding:6px 9px;
+    font-size:15px;
+    cursor:pointer;
+}
+
+.calendar-view button:last-child {
+    border-right:0;
+}
+
+.calendar-view button.active {
+    background:var(--primary-light);
+    color:var(--primary);
+}
+
+.calendar-grid {
+    background:white;
+    border:1px solid var(--border);
+    border-radius:10px;
+    overflow:hidden;
+}
+
+.calendar-days {
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+    border-bottom:1px solid var(--border);
+}
+
+.calendar-day-name {
+    padding:7px;
+    text-align:center;
+    font-size:15px;
+    color:var(--muted);
+    font-weight:600;
+}
+
+.calendar-body {
+    display:grid;
+    grid-template-columns:repeat(7,1fr);
+}
+
+.calendar-body.calendar-list {
+    display:flex;
+    flex-direction:column;
+    padding:8px;
+}
+
+.calendar-list-item {
+    align-items:flex-start;
+    background:#fff;
+    border:1px solid var(--border);
+    border-left:4px solid var(--primary);
+    border-radius:8px;
+    color:var(--text);
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    margin-bottom:7px;
+    padding:10px 12px;
+    text-align:left;
+}
+
+.calendar-list-item:hover { background:#f8fafc; }
+.calendar-list-date,.calendar-list-item span:last-child { color:var(--muted);font-size:11px; }
+.calendar-list-item strong { font-size:13px; }
+
+.calendar-cell {
+    min-height:95px;
+    border-right:1px solid var(--border);
+    border-bottom:1px solid var(--border);
+    padding:6px;
+    cursor:pointer;
+}
+
+.calendar-cell:hover {
+    background:#fafcff;
+}
+
+.calendar-number {
+    font-size:15px;
+    color:var(--muted);
+    margin-bottom:4px;
+}
+
+.calendar-cell.today {
+    background:#f8fbff;
+}
+
+.calendar-cell.today .calendar-number {
+    background:var(--primary);
+    color:white;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+
+.calendar-event {
+    padding:3px 5px;
+    border-radius:4px;
+    margin-bottom:3px;
+    font-size:9px;
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+    border-left:3px solid;
+    cursor:pointer;
+}
+
+.calendar-event small {
+    display:block;
+    opacity:.7;
+}
+
+.calendar-guidance {
+    display:flex;
+    align-items:flex-start;
+    gap:10px;
+    margin:14px 20px 0;
+    padding:11px 13px;
+    border:1px solid #dbeafe;
+    border-radius:9px;
+    background:#f1f7ff;
+    color:#475569;
+    font-size:12px;
+    line-height:1.5;
+}
+
+.calendar-guidance i { color:var(--primary); margin-top:2px; }
+
+.calendar-empty {
+    padding:30px;
+    text-align:center;
+    color:var(--muted);
+    font-size:12px;
+}
+
+.calendar-modal {
+    display:none;
+    position:fixed;
+    inset:auto;
+    background:rgba(15,23,42,.55);
+    z-index:1000;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+}
+
+.calendar-modal.open {
+    display:flex;
+}
+
+.calendar-dialog {
+    width:100%;
+    max-width:480px;
+    max-height:calc(100% - 24px);
+    background:white;
+    border-radius:12px;
+    box-shadow:0 20px 50px rgba(0,0,0,.18);
+    overflow-y:auto;
+}
+
+#mainContent.calendar-modal-open { overflow:hidden; }
+
+.calendar-dialog-head {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:13px 16px;
+    border-bottom:1px solid var(--border);
+}
+
+.calendar-dialog-head strong {
+    font-size:13px;
+}
+
+.calendar-close {
+    border:0;
+    background:none;
+    cursor:pointer;
+    color:var(--muted);
+}
+
+.calendar-form {
+    padding:15px;
+}
+
+.calendar-field {
+    margin-bottom:10px;
+}
+
+.calendar-field label {
+    display:block;
+    font-size:10px;
+    color:var(--muted);
+    margin-bottom:4px;
+    font-weight:600;
+}
+
+.calendar-field input,
+.calendar-field textarea,
+.calendar-field select {
+    width:100%;
+    border:1px solid var(--border);
+    border-radius:7px;
+    padding:8px 9px;
+    outline:none;
+    font:inherit;
+    font-size:11px;
+}
+
+.calendar-field textarea {
+    min-height:65px;
+    resize:vertical;
+}
+
+.calendar-row {
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:8px;
+}
+
+.calendar-dialog-foot {
+    padding:10px 15px;
+    border-top:1px solid var(--border);
+    display:flex;
+    justify-content:flex-end;
+    gap:6px;
+}
+
+.calendar-details {
+    padding:16px;
+}
+
+.calendar-details p {
+    margin:0 0 12px;
+    color:var(--muted);
+    font-size:12px;
+    line-height:1.55;
+    white-space:pre-wrap;
+}
+
+.calendar-details strong {
+    display:block;
+    color:var(--text);
+    font-size:14px;
+    margin-bottom:5px;
+}
+
+.calendar-integration-note {
+    border-top:1px solid var(--border);
+    padding:10px 15px;
+    color:var(--muted);
+    font-size:10px;
+    line-height:1.5;
+}
+
+.calendar-event-delete {
+    margin-right:auto;
+    color:#b42318;
+}
+
+@media(max-width:750px) {
+    .calendar-layout {
+        grid-template-columns:1fr;
+    }
+
+    .calendar-sidebar {
+        border-right:0;
+        border-bottom:1px solid var(--border);
+    }
+
+    .calendar-cell {
+        min-height:65px;
+    }
+
+    .calendar-event {
+        font-size:8px;
+    }
+}
+
+@media(max-width:550px) {
+    .calendar-head {
+        align-items:flex-start;
+        flex-direction:column;
+    }
+
+    .calendar-toolbar {
+        flex-wrap:wrap;
+    }
+
+    .calendar-sidebar {
+        border-bottom:1px solid var(--border);
+        display:block;
+        max-height:160px;
+        overflow:auto;
+        padding:8px;
+    }
+}
+</style>
+
+<div class="calendar-head">
+
+    <div class="calendar-title">
+
+        <div class="calendar-icon">
+            <i class="fa-solid fa-calendar-days"></i>
+        </div>
+
+        <div>
+            <h2>Calendar</h2>
+            <p>Plan the work that keeps your business moving</p>
+        </div>
+
+    </div>
+
+    <div class="calendar-actions">
+
+        <button
+            class="calendar-btn"
+            type="button"
+            disabled
+            title="Google Calendar integration is planned">
+
+            <i class="fa-brands fa-google"></i>
+            Google Calendar · coming soon
+        </button>
+
+        <button
+            class="calendar-btn primary"
+            type="button"
+            data-calendar-create
+            disabled
+            onclick="uomsCalendarOpenCreate()">
+
+            <i class="fa-solid fa-plus"></i>
+            Schedule activity
+        </button>
+
+    </div>
+
+</div>
+
+<div class="calendar-guidance">
+    <i class="fa-solid fa-circle-info"></i>
+    <span>
+        {% if single_domain %}
+        This calendar is scoped to your enabled business area. Signed-in users in this organization can view scheduled activities; creators can edit or delete their own.
+        {% else %}
+        View activities across your enabled business areas, or narrow the calendar to a module or operating unit. Signed-in users in this organization can view scheduled activities; creators can edit or delete their own.
+        {% endif %}
+        Role-based access, targeted delivery and read receipts are planned for the RBAC/notifications rollout.
+    </span>
+</div>
+
+
+<div class="calendar-layout">
+
+    <!-- SCOPE -->
+
+    <aside class="calendar-sidebar">
+
+        <div class="scope-label">
+            Calendar scope
+        </div>
+
+        {% if not single_domain %}
+        <button
+            class="scope-option active"
+            type="button"
+            data-scope="organization"
+            onclick="uomsCalendarSetScope('organization')">
+
+            <i class="fa-solid fa-building"></i>
+            Entire organization
+
+        </button>
+        {% endif %}
+
+        <div id="calendar-module-scope"></div>
+
+    </aside>
+
+
+    <!-- CALENDAR -->
+
+    <main class="calendar-main">
+
+        <div class="calendar-toolbar">
+
+            <div class="calendar-nav">
+
+                <button
+                    class="calendar-btn"
+                    type="button"
+                    onclick="uomsCalendarPrevious()">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+
+                <button
+                    class="calendar-btn"
+                    type="button"
+                    onclick="uomsCalendarToday()">
+                    Today
+                </button>
+
+                <button
+                    class="calendar-btn"
+                    type="button"
+                    onclick="uomsCalendarNext()">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
+
+                <div
+                    class="calendar-month"
+                    id="calendar-month">
+                </div>
+
+            </div>
+
+            <div class="calendar-view">
+
+                <button
+                    class="active"
+                    type="button"
+                    data-view="month"
+                    onclick="uomsCalendarChangeView('month')">
+                    Month
+                </button>
+
+                <button
+                    type="button"
+                    data-view="week"
+                    onclick="uomsCalendarChangeView('week')">
+                    Week
+                </button>
+
+                <button
+                    type="button"
+                    data-view="list"
+                    onclick="uomsCalendarChangeView('list')">
+                    List
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <div class="calendar-grid">
+
+            <div class="calendar-days">
+
+                <div class="calendar-day-name">Sun</div>
+                <div class="calendar-day-name">Mon</div>
+                <div class="calendar-day-name">Tue</div>
+                <div class="calendar-day-name">Wed</div>
+                <div class="calendar-day-name">Thu</div>
+                <div class="calendar-day-name">Fri</div>
+                <div class="calendar-day-name">Sat</div>
+
+            </div>
+
+            <div
+                class="calendar-body"
+                id="calendar-body">
+            </div>
+
+        </div>
+
+    </main>
+
+</div>
+
+
+<!-- CREATE / EDIT MODAL -->
+
+<div
+    class="calendar-modal"
+    id="calendar-event-modal"
+    aria-hidden="true">
+
+    <div class="calendar-dialog" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
+
+        <div class="calendar-dialog-head">
+
+            <strong id="calendar-modal-title">
+                Schedule activity
+            </strong>
+
+            <button
+                class="calendar-close"
+                type="button"
+                onclick="uomsCalendarCloseModal()">
+
+                <i class="fa-solid fa-times"></i>
+
+            </button>
+
+        </div>
+
+
+        <form
+            class="calendar-form"
+            id="calendar-event-form">
+
+            <div class="calendar-field">
+
+                <label for="calendar-event-title">Activity</label>
+
+                <input
+                    type="text"
+                    id="calendar-event-title"
+                    required
+                    maxlength="180"
+                    placeholder="e.g. Property inspection">
+
+            </div>
+
+
+            <div class="calendar-row">
+
+                <div class="calendar-field">
+
+                    <label for="calendar-event-start">Start</label>
+
+                    <input
+                        type="datetime-local"
+                        id="calendar-event-start"
+                        required>
+
+                </div>
+
+                <div class="calendar-field">
+
+                    <label for="calendar-event-end">End</label>
+
+                    <input
+                        type="datetime-local"
+                        id="calendar-event-end"
+                        required>
+
+                </div>
+
+            </div>
+
+
+            <div class="calendar-field">
+
+                <label for="calendar-event-module">Business area</label>
+
+                <select id="calendar-event-module">
+
+                    <option value="">
+                        Organization
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="calendar-field">
+
+                <label for="calendar-event-unit">Operating unit</label>
+
+                <select id="calendar-event-unit">
+
+                    <option value="">
+                        Select operating unit
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="calendar-field">
+
+                <label for="calendar-event-category">Activity type</label>
+
+                <select id="calendar-event-category">
+
+                    <option value="general">General</option>
+                    <option value="inspection">Inspection</option>
+                    <option value="meeting">Meeting</option>
+                    <option value="maintenance">Maintenance</option>
+                    <option value="farm">Farm activity</option>
+                    <option value="inventory">Inventory</option>
+                    <option value="payment">Payment</option>
+
+                </select>
+
+            </div>
+
+
+            <div class="calendar-field">
+
+                <label for="calendar-event-description">Description</label>
+
+                <textarea
+                    id="calendar-event-description"
+                    maxlength="5000"
+                    placeholder="Activity details..."></textarea>
+
+            </div>
+
+        </form>
+
+
+        <div class="calendar-dialog-foot">
+
+            <button
+                class="calendar-btn"
+                type="button"
+                onclick="uomsCalendarCloseModal()">
+
+                Cancel
+
+            </button>
+
+            <button
+                class="calendar-btn primary"
+                type="submit"
+                form="calendar-event-form"
+                id="calendar-event-modal-save">
+
+                Save activity
+
+            </button>
+
+        </div>
+
+    </div>
+
+    <div class="calendar-modal" id="calendar-event-details-modal" aria-hidden="true">
+        <div class="calendar-dialog" role="dialog" aria-modal="true" aria-labelledby="calendar-details-title">
+            <div class="calendar-dialog-head">
+                <strong id="calendar-details-title">Activity details</strong>
+                <button type="button" class="calendar-close" onclick="uomsCalendarCloseDetails()" aria-label="Close activity details">
+                    <i class="fa-solid fa-times"></i>
+                </button>
+            </div>
+            <div class="calendar-details">
+                <strong id="calendar-details-time"></strong>
+                <p id="calendar-details-scope"></p>
+                <p id="calendar-details-description"></p>
+            </div>
+            <div class="calendar-integration-note">
+                Share opens WhatsApp with a prepared message. Automated WhatsApp/Gmail delivery will be connected with messaging integrations.
+            </div>
+            <div class="calendar-dialog-foot">
+                <button type="button" class="calendar-btn calendar-event-delete" id="calendar-event-delete" onclick="uomsCalendarDeleteEvent()">Delete</button>
+                <button type="button" class="calendar-btn" id="calendar-details-edit" onclick="uomsCalendarEditEvent()">Edit activity</button>
+                <button type="button" class="calendar-btn primary" onclick="uomsCalendarShareEvent()"><i class="fa-brands fa-whatsapp"></i> Share</button>
+            </div>
+        </div>
+    </div>
+
+    </div>
+
+</div>

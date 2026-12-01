@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0">
+    <title>UOMS Setup Wizard</title>
+    <link rel="stylesheet" href="{{ url_for('setup.static', filename='setup.css') }}">
+    <link
+    rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <script defer src="{{ url_for('setup.static', filename='setup.js') }}"></script>
+</head>
+
+<body>
+
+<section class="setup_container">
+
+    <!-- =========================================================
+         PROGRESS
+    ========================================================== -->
+
+    <div class="progress_wrapper">
+
+        <div class="progress_top">
+
+            <div>
+                <strong>Get started</strong>
+                <span>Set up your UOMS workspace</span>
+            </div>
+
+            <div class="step_counter">
+                Step
+                <span id="currentStep">1</span>
+                of
+                <span id="totalSteps">3</span>
+            </div>
+
+        </div>
+
+        <div class="progress_bar">
+            <div class="progress" id="progress"></div>
+        </div>
+
+    </div>
+
+
+    <!-- =========================================================
+         SETUP FORM
+    ========================================================== -->
+
+    <form id="setupForm" method="POST">
+
+
+        <!-- =====================================================
+             STEP 1 — OWNER INFORMATION
+        ====================================================== -->
+
+        <div
+            class="step active"
+            data-step="personal"
+        >
+
+            <div class="step_icon">
+                <i class="fa-solid fa-user"></i>
+            </div>
+
+            <h3>Your information</h3>
+
+            <p class="section_hint">
+                Tell us who will be managing this UOMS account.
+            </p>
+
+
+            <div class="form_grid">
+
+
+                <!-- FULL NAME -->
+
+                <div class="form_group">
+
+                    <label for="name">
+                        Full name
+                    </label>
+
+                    <input
+                        id="name"
+                        type="text"
+                        name="name"
+                        placeholder="Your full name"
+                        autocomplete="name"
+                        required
+                    >
+
+                </div>
+
+
+                <!-- PHONE -->
+
+                <div class="form_group">
+
+                    <label for="phone">
+                        Phone number
+                    </label>
+
+                    <input
+                        id="phone"
+                        type="tel"
+                        name="phone"
+                        placeholder="Phone number"
+                        autocomplete="tel"
+                        required
+                    >
+
+                </div>
+
+
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =====================================================
+             STEP 2 — WORKSPACE INFORMATION
+        ====================================================== -->
+
+        <div
+            class="step organization_step"
+            data-step="organization"
+            aria-hidden="false"
+        >
+
+            <div class="step_icon">
+                <i class="fa-solid fa-building"></i>
+            </div>
+
+            <h3>Workspace details</h3>
+
+            <p class="section_hint">
+                Tell us a few basics about the business or operation you're setting up. You can add more details later.
+            </p>
+
+
+            <!-- ORGANIZATION NAME -->
+
+            <div class="form_group">
+
+                <label for="organization_name">
+                    Workspace name
+                </label>
+
+                <input
+                    id="organization_name"
+                    type="text"
+                    name="organization_name"
+                    required
+                    placeholder="e.g. Green Valley Holdings"
+                    autocomplete="organization"
+                >
+
+            </div>
+
+
+            <!-- ORGANIZATION TYPE -->
+
+            <div class="form_group">
+
+                <label for="business_type">
+                    Business type
+                </label>
+
+                <select
+                    id="business_type"
+                    name="business_type"
+                        required
+                >
+
+                    <option value="">
+                        Select type
+                    </option>
+
+                    {% for type in business_types %}
+
+                        <option value="{{ type }}">
+                            {{ type }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <!-- OPTIONAL INFORMATION NOTE -->
+
+            <div class="info_note">
+
+                <i class="fa-solid fa-circle-info"></i>
+
+                <span>
+                    Registration numbers, websites, addresses
+                    and other details can be added after setup.
+                </span>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =====================================================
+             STEP 3 — REVIEW
+        ====================================================== -->
+
+        <div
+            class="step"
+            data-step="review"
+        >
+
+            <div class="step_icon success_icon">
+                <i class="fa-solid fa-check"></i>
+            </div>
+
+            <h3>
+                You're almost ready
+            </h3>
+
+            <p class="section_hint">
+                Review your setup and create your UOMS workspace.
+            </p>
+
+
+            <button
+                type="button"
+                class="review_btn"
+                onclick="reviewSetup()"
+            >
+
+                <i class="fa-solid fa-eye"></i>
+
+                Review setup
+
+            </button>
+
+
+            <div class="ready_note">
+
+                <i class="fa-solid fa-circle-check"></i>
+
+                <div>
+
+                    <strong>
+                        Everything can be changed later
+                    </strong>
+
+                    <span>
+                        You can add modules, branches,
+                        employees, payment methods and
+                        other settings after setup.
+                    </span>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =====================================================
+             REVIEW MODAL
+        ====================================================== -->
+
+        <div
+            id="reviewModal"
+            class="review_modal"
+            aria-hidden="true"
+        >
+
+            <div class="review_content">
+
+
+                <div class="review_header">
+
+                    <div>
+
+                        <strong>
+                            Review your setup
+                        </strong>
+
+                        <span>
+                            Confirm the information below.
+                        </span>
+
+                    </div>
+
+
+                    <button
+                        type="button"
+                        class="close_btn"
+                        onclick="closeReview()"
+                        aria-label="Close"
+                    >
+
+                        <i class="fa-solid fa-xmark"></i>
+
+                    </button>
+
+                </div>
+
+
+                <div id="reviewBody"></div>
+
+
+                <div class="review_footer">
+
+                    <button
+                        type="button"
+                        class="secondary_btn"
+                        onclick="closeReview()"
+                    >
+                        Go back
+                    </button>
+
+
+                    <button
+                        type="button"
+                        class="confirm_btn"
+                        onclick="submitSetup()"
+                    >
+
+                        <i class="fa-solid fa-check"></i>
+
+                        Complete setup
+
+                    </button>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- =====================================================
+             NAVIGATION
+        ====================================================== -->
+
+        <div class="button_group">
+
+            <button
+                type="button"
+                id="prevBtn"
+            >
+
+                <i class="fa-solid fa-arrow-left"></i>
+
+                Previous
+
+            </button>
+
+
+            <button
+                type="button"
+                id="nextBtn"
+            >
+
+                Continue
+
+                <i class="fa-solid fa-arrow-right"></i>
+
+            </button>
+
+
+            <!--
+                The JavaScript displays this only on
+                the final active step.
+            -->
+
+            <button
+                type="submit"
+                id="submitBtn"
+            >
+
+                <i class="fa-solid fa-check"></i>
+
+                Complete setup
+
+            </button>
+
+        </div>
+
+    </form>
+
+</section>
+
+
+</body>
+</html>

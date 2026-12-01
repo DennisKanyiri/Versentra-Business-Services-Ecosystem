@@ -1,0 +1,188 @@
+"""STK attempt lifecycle. Rules enforced here:
+ 1. attempt row is committed BEFORE any provider call, and `pending` is only
+    reported after Daraja accepted the push;
+ 2. no provider network call happens while a row lock / open transaction is held;
+ 3. the rent ledger is touched only through bindings.post_confirmed_rent_payment,
+    only after (callback success AND amount match AND server-side STK Query == 0);
+ 4. every transition is idempotent (row lock + terminal-status checks + unique receipt)."""
+import logging
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal, InvalidOperation
+
+from app import db  # ASSUMPTION A1 (same import as models.py)
+from app.integrations import bindings, config
+from app.integrations.config import cfg_bool, cfg_int
+from app.integrations.errors import ProviderError, ProviderNotConfigured
+from app.integrations.models import StkPushAttempt
+from app.integrations.phone import last4, to_daraja_msisdn
+from app.services import mpesa_daraja
+
+log = logging.getLogger(__name__)
+TERMINAL = {"posted", "failed", "cancelled", "rejected_mismatch"}
+CANCELLED_CODES = {1032}  # request cancelled by user (Daraja ResultCode)
+
+
+class AttemptRejected(ValueError):
+    """Bad input (phone/amount). Map to the route's existing 4xx shape."""
+
+
+class DuplicatePending(Exception):
+    """A recent pending attempt exists for this relationship/customer."""
+
+
+@dataclass(frozen=True)
+class StartResult:
+    attempt_id: int
+    status: str
+    checkout_request_id: str
+    customer_message: str
+
+
+def _utcnow():
+    return datetime.utcnow()
+
+
+def start_attempt(*, relationship_id, customer_id, amount, phone, account_reference, description="Rent"):
+    if not config.daraja_enabled():
+        raise ProviderNotConfigured("daraja")
+    msisdn = to_daraja_msisdn(phone)
+    if not msisdn:
+        raise AttemptRejected("invalid phone number")
+    try:
+        amt = Decimal(str(amount)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        raise AttemptRejected("invalid amount") from None
+    # Daraja accepts whole shillings only (ASSUMPTION A4).
+    if amt <= 0 or amt != amt.to_integral_value() or amt > cfg_int("DARAJA_MAX_AMOUNT", 150000):
+        raise AttemptRejected("invalid amount")
+    cutoff = _utcnow() - timedelta(seconds=cfg_int("STK_DUPLICATE_WINDOW_SECONDS", 90))
+    recent = StkPushAttempt.query.filter(
+        StkPushAttempt.relationship_id == relationship_id, StkPushAttempt.customer_id == customer_id,
+        StkPushAttempt.status.in_(("initiated", "pending")), StkPushAttempt.created_at >= cutoff,
+    ).first()
+    if recent:
+        raise DuplicatePending()
+    attempt = StkPushAttempt(
+        relationship_id=relationship_id, customer_id=customer_id, amount=amt,
+        account_reference=str(account_reference)[:64], phone_last4=last4(phone), status="initiated",
+    )
+    db.session.add(attempt)
+    db.session.commit()  # persisted before the provider call
+    attempt_id = attempt.id
+    try:
+        result = mpesa_daraja.stk_push(
+            msisdn=msisdn, amount_whole=int(amt), account_reference=str(account_reference), description=description,
+        )
+    except ProviderError as exc:
+        _mark(attempt_id, "failed", result_desc="push_not_accepted")
+        log.warning("stk push failed attempt=%s retryable=%s", attempt_id, exc.retryable)
+        raise
+    row = db.session.get(StkPushAttempt, attempt_id)
+    row.status = "pending"
+    row.checkout_request_id = result.checkout_request_id
+    row.merchant_request_id = result.merchant_request_id
+    db.session.commit()
+    return StartResult(attempt_id, "pending", result.checkout_request_id, result.customer_message)
+
+
+def _mark(attempt_id, status, **fields):
+    row = db.session.get(StkPushAttempt, attempt_id)
+    if row is None or row.status in TERMINAL:
+        return
+    row.status = status
+    for k, v in fields.items():
+        setattr(row, k, v)
+    if status in TERMINAL:
+        row.completed_at = _utcnow()
+    db.session.commit()
+
+
+def handle_callback(payload):
+    """Returns None always; the route ACKs 200 regardless (Daraja retries on non-200).
+    Unknown/duplicate/forged callbacks are logged by attempt reference only."""
+    try:
+        cb = mpesa_daraja.parse_callback(payload)
+    except ValueError:
+        log.warning("daraja callback malformed")
+        return
+    attempt = StkPushAttempt.query.filter_by(checkout_request_id=cb.checkout_request_id).first()
+    if attempt is None:
+        log.warning("daraja callback for unknown checkout request")
+        return
+    attempt_id = attempt.id
+    attempt.callback_count = (attempt.callback_count or 0) + 1
+    db.session.commit()
+    if attempt.status in TERMINAL or attempt.status == "paid_unposted":
+        return  # duplicate callback: idempotent no-op
+    if cb.result_code != 0:
+        _mark(attempt_id, "cancelled" if cb.result_code in CANCELLED_CODES else "failed",
+              result_code=cb.result_code, result_desc=cb.result_desc)
+        return
+    if cb.amount is None or not cb.receipt or cb.amount != attempt.amount:
+        log.warning("daraja callback amount/receipt mismatch attempt=%s", attempt_id)
+        _mark(attempt_id, "rejected_mismatch", result_code=cb.result_code, result_desc="amount_or_receipt_mismatch")
+        return
+    # Remember the claimed success but do NOT post yet (callbacks are unsigned).
+    _mark(attempt_id, "awaiting_confirmation", result_code=0, result_desc=cb.result_desc,
+          mpesa_receipt=cb.receipt, confirmed_amount=cb.amount)
+    confirm_and_post(attempt_id)
+
+
+def confirm_and_post(attempt_id):
+    """Server-side confirmation (network, no lock held), then locked posting."""
+    attempt = db.session.get(StkPushAttempt, attempt_id)
+    if attempt is None or attempt.status not in {"awaiting_confirmation", "paid_unposted"}:
+        return attempt.status if attempt else None
+    if attempt.status == "awaiting_confirmation" and cfg_bool("DARAJA_REQUIRE_QUERY_CONFIRMATION", True):
+        try:
+            code = mpesa_daraja.stk_query(attempt.checkout_request_id)
+        except (ProviderError, ProviderNotConfigured):
+            return "awaiting_confirmation"  # retried by reconcile; money not posted
+        if code != 0:
+            _mark(attempt_id, "failed", result_code=code, result_desc="query_not_successful")
+            return "failed"
+    return _post_locked(attempt_id)
+
+
+def _post_locked(attempt_id):
+    row = (StkPushAttempt.query.filter_by(id=attempt_id).with_for_update().one_or_none())
+    if row is None or row.status in TERMINAL:
+        db.session.rollback()
+        return row.status if row else None
+    try:
+        payment_id = bindings.post_confirmed_rent_payment(
+            row, receipt=row.mpesa_receipt, amount=row.confirmed_amount, paid_at=_utcnow(),
+        )
+    except Exception as exc:  # LedgerRejected, NotWiredError, DB errors: never lose the payment record
+        db.session.rollback()
+        log.error("ledger post failed attempt=%s reason=%s", attempt_id, type(exc).__name__)
+        row = db.session.get(StkPushAttempt, attempt_id)
+        row.status = "paid_unposted"
+        db.session.commit()
+        return "paid_unposted"
+    row.status = "posted"
+    row.posted_payment_id = str(payment_id)
+    row.completed_at = _utcnow()
+    db.session.commit()
+    return "posted"
+
+
+def reconcile_pending(limit=50):
+    """For `flask stk-reconcile` (cron): retry confirmation/posting, expire stale prompts."""
+    n = 0
+    for a in StkPushAttempt.query.filter(StkPushAttempt.status.in_(("awaiting_confirmation", "paid_unposted"))).limit(limit):
+        confirm_and_post(a.id)
+        n += 1
+    stale = _utcnow() - timedelta(minutes=cfg_int("STK_PENDING_EXPIRY_MINUTES", 15))
+    for a in StkPushAttempt.query.filter(StkPushAttempt.status == "pending", StkPushAttempt.created_at < stale).limit(limit):
+        if a.checkout_request_id and config.daraja_enabled():
+            try:
+                code = mpesa_daraja.stk_query(a.checkout_request_id)
+            except (ProviderError, ProviderNotConfigured):
+                continue
+            if code == 0:
+                continue  # success without callback: needs receipt data; flagged for manual review
+            _mark(a.id, "failed", result_code=code, result_desc="expired_or_declined")
+            n += 1
+    return n

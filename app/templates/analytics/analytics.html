@@ -1,0 +1,30 @@
+<section class="analytics-page"
+         id="uomsAnalytics"
+         data-org-name="{{ organization.name }}"
+         data-overview-url="{{ overview_url }}"
+         data-module-url-base="{{ module_url_base }}">
+  <header class="analytics-header">
+    <div>
+      <!--p class="analytics-eyebrow">UOMS · ANALYTICS</p-->
+      <h1>{{ organization.name }}</h1>
+      <p class="analytics-subtitle" id="analyticsScope">Organization overview</p>
+    </div>
+    <label class="analytics-range">
+      <span>Date range</span>
+      <select id="analyticsRange">
+        <option value="7d">Last 7 days</option>
+        <option value="30d" selected>Last 30 days</option>
+        <option value="90d">Last 90 days</option>
+        <option value="12m">Last 12 months</option>
+      </select>
+    </label>
+  </header>
+
+  <nav class="analytics-breadcrumb" id="analyticsBreadcrumb" aria-label="Analytics navigation"></nav>
+  <nav class="analytics-domains" id="analyticsDomains" aria-label="Available analytics domains" hidden></nav>
+
+  <p class="analytics-note">Insights use persisted records. Financial figures are not combined across domains; currency is shown where the source records it.</p>
+  <div class="analytics-state" id="analyticsState" role="status" aria-live="polite">Loading analytics…</div>
+  <div class="analytics-metrics" id="analyticsMetrics"></div>
+  <div class="analytics-content" id="analyticsContent"></div>
+</section>

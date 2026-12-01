@@ -1,0 +1,382 @@
+<!--
+  UOMS — Customers (domain business records + BusinessConnection)
+  Partial injected into the dashboard's #mainContent by loadPage(). No
+  <html>/<head>/<body>. All behaviour is in initializeCustomers() below.
+
+  Customers are currently Property Management tenants. Tenant creation
+  records an active lease and unit assignment; mobile connections can be
+  staged without creating an internal login account.
+-->
+<section id="customersPage" data-org-id="{{ organization.id if organization else '' }}" data-user-handoff="{{ 'true' if user_handoff else 'false' }}" data-handoff-customer-type="{{ handoff_customer_type|default('', true) }}">
+
+  <div class="cu-header">
+    <div>
+      <h1 class="cu-title">Customers</h1>
+      <p class="cu-subtitle">Manage tenants, active leases, and property-unit assignments. Mobile invitation delivery will be added later.</p>
+    </div>
+    <button type="button" class="cu-btn cu-btn-primary" data-action="open-add-customer">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add customer
+    </button>
+  </div>
+
+  <section id="cuAvailabilityQueue" class="cu-availability-queue" hidden aria-labelledby="cuAvailabilityTitle">
+    <div class="cu-availability-heading">
+      <div>
+        <span class="cu-availability-eyebrow">Property confirmed availability</span>
+        <h2 id="cuAvailabilityTitle">Rental requests ready for assignment</h2>
+        <p>Assign each requester to the unit they asked about, or cancel the request.</p>
+      </div>
+      <span class="cu-availability-count" id="cuAvailabilityCount" aria-label="Ready requests">0</span>
+    </div>
+    <div id="cuAvailabilityList" class="cu-availability-list"></div>
+  </section>
+
+  <div class="cu-toolbar">
+    <div class="cu-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="cuSearchInput" placeholder="Search by name, number, email, phone…" aria-label="Search customers">
+    </div>
+    <div class="cu-filters">
+      <select id="cuFilterModule" class="cu-select" aria-label="Filter by module"><option value="all">All modules</option></select>
+      <select id="cuFilterStatus" class="cu-select" aria-label="Filter by status"><option value="all">All statuses</option></select>
+      <select id="cuFilterConnection" class="cu-select" aria-label="Filter by connection status"><option value="all">All connections</option></select>
+      <select id="cuFilterAccount" class="cu-select" aria-label="Filter by account">
+        <option value="all">Account: any</option>
+        <option value="true">Has account</option>
+        <option value="false">No account</option>
+      </select>
+      <select id="cuSort" class="cu-select" aria-label="Sort by">
+        <option value="date_added">Newest first</option>
+        <option value="name">Name</option>
+        <option value="status">Status</option>
+        <option value="module">Module</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="cuLoadingState" class="cu-state" hidden><div class="cu-spinner"></div><p>Loading customers…</p></div>
+  <div id="cuErrorState" class="cu-state" hidden>
+    <p>Unable to load customers.</p>
+    <button type="button" class="cu-btn cu-btn-secondary" data-action="retry-load">Try again</button>
+  </div>
+  <div id="cuEmptyState" class="cu-state" hidden>
+    <p>No tenants found.</p>
+    <p class="cu-muted">Try changing your filters or add a tenant to a vacant unit.</p>
+  </div>
+
+  <div id="cuCustomerList" class="cu-customer-list"></div>
+
+  <!-- ============================ DETAIL DRAWER ============================ -->
+  <div id="cuDrawerOverlay" class="cu-overlay" hidden></div>
+  <aside id="cuCustomerDrawer" class="cu-drawer" hidden aria-hidden="true" role="dialog" aria-label="Customer details">
+    <div class="cu-drawer-header">
+      <div>
+        <h2 id="cuDrawerName" class="cu-drawer-name">—</h2>
+        <p id="cuDrawerSub" class="cu-muted">—</p>
+      </div>
+      <button type="button" class="cu-icon-btn" data-action="close-drawer" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="cu-drawer-actions">
+      <button type="button" class="cu-btn cu-btn-secondary" data-action="edit-customer">Edit</button>
+      <button type="button" class="cu-btn cu-btn-secondary" id="cuStatusToggleBtn" data-action="toggle-status">Deactivate</button>
+      <button type="button" class="cu-btn cu-btn-danger" data-action="open-delete-confirm">Delete</button>
+    </div>
+    <div id="cuDrawerBody" class="cu-drawer-body"></div>
+  </aside>
+
+  <!-- ============================ ADD / EDIT MODAL ============================ -->
+  <div id="cuFormOverlay" class="cu-overlay" hidden></div>
+  <div id="cuFormModal" class="cu-modal" hidden role="dialog" aria-label="Add or edit customer" aria-hidden="true">
+    <div class="cu-modal-header">
+      <div>
+        <h2 id="cuFormTitle">Add customer</h2>
+        <p class="cu-muted" id="cuFormStepLabel">Step 1 of 3</p>
+      </div>
+      <button type="button" class="cu-icon-btn" data-action="close-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="cu-modal-body" id="cuFormBody"></div>
+    <div class="cu-modal-footer">
+      <button type="button" class="cu-btn cu-btn-secondary" id="cuFormBackBtn" data-action="form-back">Back</button>
+      <button type="button" class="cu-btn cu-btn-primary" id="cuFormNextBtn" data-action="form-next">Next</button>
+    </div>
+  </div>
+
+  <!-- ============================ LINK EXISTING ACCOUNT MODAL ============================ -->
+  <div id="cuLinkOverlay" class="cu-overlay" hidden></div>
+  <div id="cuLinkModal" class="cu-modal cu-modal-sm" hidden role="dialog" aria-label="Link existing account" aria-hidden="true">
+    <div class="cu-modal-header">
+      <h2>Link to an existing account</h2>
+      <button type="button" class="cu-icon-btn" data-action="close-link" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="cu-modal-body">
+      <div class="cu-search" style="margin-bottom:10px;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="cuLinkSearchInput" placeholder="Search by name, email, or phone…">
+      </div>
+      <div id="cuLinkResults"></div>
+    </div>
+    <div class="cu-modal-footer">
+      <button type="button" class="cu-btn cu-btn-secondary" data-action="close-link">Cancel</button>
+      <button type="button" class="cu-btn cu-btn-primary" id="cuLinkConfirmBtn" data-action="confirm-link" disabled>Link account</button>
+    </div>
+  </div>
+
+  <!-- ============================ CONFIRM DIALOG ============================ -->
+  <div id="cuConfirmOverlay" class="cu-overlay" hidden></div>
+  <div id="cuConfirmModal" class="cu-modal cu-modal-sm" hidden role="alertdialog" aria-label="Confirm" aria-hidden="true">
+    <div class="cu-modal-body">
+      <h2 id="cuConfirmTitle">Delete this record?</h2>
+      <p id="cuConfirmBody" class="cu-muted">—</p>
+    </div>
+    <div class="cu-modal-footer">
+      <button type="button" class="cu-btn cu-btn-secondary" data-action="cancel-confirm">Cancel</button>
+      <button type="button" class="cu-btn cu-btn-danger" id="cuConfirmActionBtn">Confirm</button>
+    </div>
+  </div>
+
+  <div id="cuToast" class="cu-toast" hidden></div>
+
+</section>
+
+<style>
+  #customersPage {
+    --cu-bg: #f7f8fa; --cu-surface: #ffffff; --cu-border: #e5e7eb; --cu-text: #111827; --cu-muted: #6b7280;
+    --cu-primary: #0e7490; --cu-primary-dark: #0c5d75; --cu-primary-soft: #ecfeff;
+    --cu-danger: #dc2626; --cu-warning: #d97706; --cu-success: #16a34a;
+    --cu-radius: 8px; --cu-radius-lg: 12px;
+    --cu-shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --cu-shadow-lg: 0 10px 30px rgba(16,24,40,.14);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    color: var(--cu-text); 
+    /*max-width: 1180px; */
+    margin: 0 auto; 
+    /*padding: 24px 20px 80px;*/
+  }
+  #customersPage *, #customersPage *::before, #customersPage *::after { box-sizing: border-box; }
+
+  @keyframes cuFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes cuSlideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes cuSpin { to { transform: rotate(360deg); } }
+
+  .cu-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .cu-title { font-size: 24px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .cu-subtitle { margin: 0; color: var(--cu-muted); font-size: 14px; }
+
+  .cu-btn { display: inline-flex; align-items: center; gap: 6px; justify-content: center; border-radius: var(--cu-radius); border: 1px solid transparent; cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 8px 14px; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease; }
+  .cu-btn:focus-visible { outline: 2px solid var(--cu-primary); outline-offset: 2px; }
+  .cu-btn-primary { background: var(--cu-primary); color: #fff; }
+  .cu-btn-primary:hover { background: var(--cu-primary-dark); }
+  .cu-btn-primary:disabled { opacity: .55; cursor: default; }
+  .cu-btn-secondary { background: #fff; color: var(--cu-text); border-color: var(--cu-border); }
+  .cu-btn-secondary:hover { background: #f9fafb; }
+  .cu-btn-danger { background: var(--cu-danger); color: #fff; }
+  .cu-btn-danger:hover { background: #b91c1c; }
+  .cu-btn-sm { padding: 6px 10px; font-size: 12.5px; }
+  .cu-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--cu-muted); cursor: pointer; }
+  .cu-icon-btn:hover { background: #f3f4f6; color: var(--cu-text); }
+  .cu-icon-btn:focus-visible { outline: 2px solid var(--cu-primary); outline-offset: 2px; }
+
+  .cu-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .cu-search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; background: var(--cu-surface); border: 1px solid var(--cu-border); border-radius: var(--cu-radius); padding: 8px 10px; color: var(--cu-muted); }
+  .cu-search:focus-within { border-color: var(--cu-primary); box-shadow: 0 0 0 3px var(--cu-primary-soft); }
+  .cu-search input { border: none; outline: none; flex: 1; font-size: 13.5px; background: transparent; color: var(--cu-text); }
+  .cu-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cu-select { appearance: none; -webkit-appearance: none; background: var(--cu-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E") no-repeat right 10px center; border: 1px solid var(--cu-border); border-radius: var(--cu-radius); padding: 7px 28px 7px 10px; font-size: 13px; color: var(--cu-text); cursor: pointer; }
+
+  .cu-state { text-align: center; padding: 50px 20px; color: var(--cu-muted); }
+  .cu-muted { color: var(--cu-muted); font-size: 13px; }
+  .cu-spinner { width: 24px; height: 24px; margin: 0 auto 12px; border-radius: 50%; border: 3px solid var(--cu-border); border-top-color: var(--cu-primary); animation: cuSpin .7s linear infinite; }
+
+  .cu-customer-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .cu-availability-queue { margin: 0 0 20px; padding: 16px; border: 1px solid #f4c97b; border-radius: 14px; background: #fffbeb; }
+  .cu-availability-queue[hidden] { display: none !important; }
+  .cu-availability-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+  .cu-availability-eyebrow { color: #92400e; font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+  .cu-availability-heading h2 { margin: 3px 0 3px; color: #422006; font-size: 16px; font-weight: 750; }
+  .cu-availability-heading p { margin: 0; color: #78350f; font-size: 12.5px; }
+  .cu-availability-count { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border-radius: 999px; background: #f59e0b; color: #fff; font-size: 13px; font-weight: 750; }
+  .cu-availability-list { display: flex; flex-direction: column; gap: 8px; }
+  .cu-request-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #f3d9a8; border-radius: 11px; background: #fff; }
+  .cu-request-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 11px; background: #fff7d6; color: #a16207; }
+  .cu-request-main { flex: 1; min-width: 0; }
+  .cu-request-name { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: #111827; font-size: 13.5px; font-weight: 700; }
+  .cu-request-meta { margin-top: 3px; color: #6b7280; font-size: 12px; overflow-wrap: anywhere; }
+  .cu-request-unit { margin-top: 5px; color: #374151; font-size: 12px; font-weight: 600; }
+  .cu-request-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+  .cu-request-actions .cu-btn { min-height: 36px; }
+  .cu-request-row .cu-btn:disabled { opacity: .48; cursor: not-allowed; }
+  .cu-customer-row { display: flex; align-items: center; gap: 14px; background: var(--cu-surface); border: 1px solid var(--cu-border); border-radius: var(--cu-radius-lg); padding: 11px 14px; cursor: pointer; box-shadow: var(--cu-shadow); transition: box-shadow .15s ease, border-color .15s ease; }
+  .cu-customer-row:hover { border-color: #d1d5db; box-shadow: var(--cu-shadow-lg); }
+  .cu-customer-row:focus-visible { outline: 2px solid var(--cu-primary); outline-offset: 2px; }
+  .cu-avatar { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--cu-primary-soft); color: var(--cu-primary-dark); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .cu-row-main { flex: 1; min-width: 0; }
+  .cu-row-name { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .cu-row-meta { font-size: 12.5px; color: var(--cu-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cu-row-contact { display: none; font-size: 12px; color: var(--cu-muted); text-align: right; min-width: 160px; }
+  .cu-row-tags { display: flex; gap: 6px; flex-shrink: 0; }
+  @media (min-width: 760px) { .cu-row-contact { display: block; } }
+
+  .cu-badge { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 650; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .cu-badge-neutral { background: #f3f4f6; color: #374151; }
+  .cu-badge-good { background: #ecfdf5; color: #047857; }
+  .cu-badge-warn { background: #fffbeb; color: #b45309; }
+  .cu-badge-danger { background: #fef2f2; color: #b91c1c; }
+  .cu-badge-info { background: #ecfeff; color: #0e7490; }
+
+  .cu-overlay { position: fixed; inset: 0; background: rgba(17,24,39,.45); z-index: 60; animation: cuFadeIn .15s ease; }
+  .cu-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 460px; max-width: 92vw; background: var(--cu-surface); z-index: 61; box-shadow: -12px 0 40px rgba(0,0,0,.18); display: flex; flex-direction: column; animation: cuSlideUp .2s ease; overflow: hidden; }
+  .cu-drawer-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 18px 10px; border-bottom: 1px solid var(--cu-border); }
+  .cu-drawer-name { margin: 0; font-size: 17px; font-weight: 700; }
+  .cu-drawer-actions { display: flex; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--cu-border); flex-wrap: wrap; }
+  .cu-drawer-body { padding: 16px 18px 40px; overflow-y: auto; flex: 1; }
+
+  .cu-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 600px; max-width: 94vw; max-height: 88vh; background: var(--cu-surface); border-radius: var(--cu-radius-lg); z-index: 62; box-shadow: var(--cu-shadow-lg); display: flex; flex-direction: column; animation: cuSlideUp .18s ease; overflow: hidden; }
+  .cu-modal-sm { width: 440px; }
+  .cu-modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--cu-border); }
+  .cu-modal-header h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .cu-modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .cu-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--cu-border); }
+
+  .cu-section { margin-bottom: 20px; }
+  .cu-section-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--cu-muted); font-weight: 700; margin: 0 0 8px; }
+  .cu-dl { border: 1px solid var(--cu-border); border-radius: var(--cu-radius); overflow: hidden; }
+  .cu-dl-row { display: grid; grid-template-columns: 42% 58%; padding: 8px 11px; font-size: 13px; border-bottom: 1px solid var(--cu-border); }
+  .cu-dl-row:last-child { border-bottom: none; }
+  .cu-dl-row:nth-child(odd) { background: #fafafa; }
+  .cu-dl-label { color: var(--cu-muted); }
+  .cu-dl-value { font-weight: 550; text-align: right; word-break: break-word; }
+
+  .cu-fieldset { border: none; padding: 0; margin: 0 0 16px; }
+  .cu-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; font-size: 12.5px; color: var(--cu-muted); }
+  .cu-field-row { display: flex; gap: 10px; }
+  .cu-field-row .cu-field { flex: 1; min-width: 0; }
+  .cu-field input, .cu-field select, .cu-field textarea { border: 1px solid var(--cu-border); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; color: var(--cu-text); background: #fff; font-family: inherit; }
+  .cu-field input:focus, .cu-field select:focus, .cu-field textarea:focus { outline: none; border-color: var(--cu-primary); box-shadow: 0 0 0 3px var(--cu-primary-soft); }
+  .cu-field-checkbox { flex-direction: row; align-items: center; gap: 8px; }
+  .cu-field-checkbox input { width: auto; }
+
+  .cu-choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .cu-choice-card { border: 1px solid var(--cu-border); border-radius: var(--cu-radius-lg); padding: 14px; cursor: pointer; text-align: left; background: #fff; transition: border-color .15s ease, background-color .15s ease; }
+  .cu-choice-card:hover { border-color: #99d7e3; }
+  .cu-choice-card.selected { border-color: var(--cu-primary); background: var(--cu-primary-soft); }
+  .cu-choice-card .name { font-weight: 650; font-size: 14px; margin-bottom: 4px; }
+  .cu-choice-card .desc { font-size: 12px; color: var(--cu-muted); }
+  .cu-step-intro { margin: 0 0 12px; color: var(--cu-muted); font-size: 13px; }
+  .cu-choice-grid-single { grid-template-columns: 1fr; }
+  .cu-choice-grid-single .cu-choice-card { display: flex; align-items: center; gap: 12px; width: 100%; }
+  .cu-choice-icon, .cu-property-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 12px; background: var(--cu-primary-soft); color: var(--cu-primary-dark); font-size: 17px; }
+  .cu-choice-copy, .cu-property-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+  .cu-choice-copy .name { margin: 0; }
+  .cu-choice-copy .desc, .cu-property-copy small { color: var(--cu-muted); font-size: 12px; }
+  .cu-choice-check { color: var(--cu-primary); font-size: 18px; opacity: 0; }
+  .cu-choice-card.selected .cu-choice-check { opacity: 1; }
+  .cu-coming-soon { margin: 12px 0 0; font-size: 12px; }
+  .cu-property-list { display: flex; flex-direction: column; gap: 8px; }
+  .cu-property-choice { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 1px solid var(--cu-border); border-radius: var(--cu-radius-lg); background: #fff; text-align: left; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+  .cu-property-choice:hover, .cu-property-choice.selected { border-color: var(--cu-primary); }
+  .cu-property-choice.selected { background: var(--cu-primary-soft); }
+  .cu-property-copy strong { color: var(--cu-text); font-size: 13px; }
+  .cu-property-availability { color: var(--cu-success); font-size: 12px; font-weight: 650; white-space: nowrap; }
+  .cu-property-chevron { color: var(--cu-muted); font-size: 12px; transition: transform .15s ease; }
+  .cu-property-choice[aria-expanded="true"] .cu-property-chevron { transform: rotate(180deg); }
+  .cu-unit-panel { margin-top: 14px; padding: 13px; border: 1px solid var(--cu-border); border-radius: var(--cu-radius-lg); background: #f9fafb; }
+  .cu-unit-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .cu-unit-panel-heading h3 { margin: 0 0 3px; color: var(--cu-text); font-size: 13px; }
+  .cu-unit-panel-heading p { margin: 0; font-size: 12px; }
+  .cu-occupancy-legend { display: flex; align-items: center; gap: 5px; color: var(--cu-muted); font-size: 10px; white-space: nowrap; }
+  .cu-dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; background: #10b981; }
+  .cu-dot-vacant, .cu-unit-status.vacant .cu-dot { background: #10b981; }
+  .cu-dot-occupied, .cu-unit-status.occupied .cu-dot { background: #f59e0b; }
+  .cu-unit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cu-unit-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; padding: 11px; border: 1px solid var(--cu-border); border-radius: 10px; background: #fff; text-align: left; cursor: pointer; }
+  .cu-unit-choice:hover:not(:disabled), .cu-unit-choice.selected { border-color: var(--cu-primary); }
+  .cu-unit-choice.selected { box-shadow: 0 0 0 2px var(--cu-primary-soft); }
+  .cu-unit-choice.unavailable { background: #f3f4f6; cursor: not-allowed; opacity: .8; }
+  .cu-unit-choice strong { color: var(--cu-text); font-size: 13px; }
+  .cu-unit-status { display: inline-flex; align-items: center; gap: 5px; color: var(--cu-success); font-size: 10px; font-weight: 700; text-transform: capitalize; }
+  .cu-unit-status.occupied { color: #b45309; }
+  .cu-unit-type, .cu-unit-occupant { color: var(--cu-muted); font-size: 11px; }
+  .cu-unit-rent { color: var(--cu-text); font-size: 12px; font-weight: 650; }
+  .cu-unit-rent small { color: var(--cu-muted); font-size: 10px; font-weight: 400; }
+  .cu-notice-warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  .cu-selection-summary { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--cu-primary-soft); color: var(--cu-primary-dark); }
+  .cu-selection-summary > span { display: flex; flex: 1; flex-direction: column; gap: 3px; }
+  .cu-selection-summary strong { font-size: 12px; }
+  .cu-selection-summary small { color: var(--cu-muted); font-size: 11px; }
+  .cu-text-button { padding: 4px; border: 0; background: transparent; color: var(--cu-primary-dark); font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .cu-policy-preview { display: flex; flex-direction: column; gap: 5px; margin: 2px 0 10px; padding: 11px 12px; border: 1px solid #bae6fd; border-radius: 10px; background: #f0f9ff; color: #0c4a6e; font-size: 11px; }
+  .cu-policy-preview strong { font-size: 12px; }
+  .cu-policy-preview b { margin-top: 2px; font-size: 12px; }
+
+  .cu-toggle-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .cu-toggle-btn { flex: 1; min-width: 140px; border: 1px solid var(--cu-border); background: #fff; border-radius: var(--cu-radius); padding: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .cu-toggle-btn.active { border-color: var(--cu-primary); background: var(--cu-primary-soft); color: var(--cu-primary-dark); }
+
+  .cu-pick-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--cu-border); border-radius: var(--cu-radius); padding: 9px 11px; margin-bottom: 6px; cursor: pointer; }
+  .cu-pick-row:hover { border-color: #99d7e3; }
+  .cu-pick-row.selected { border-color: var(--cu-primary); background: var(--cu-primary-soft); }
+
+  .cu-notice { background: #ecfeff; border: 1px solid #a5f3fc; color: #155e75; border-radius: 8px; padding: 9px 11px; font-size: 12px; margin-bottom: 12px; }
+
+  .cu-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; z-index: 80; box-shadow: var(--cu-shadow-lg); animation: cuSlideUp .2s ease; }
+  .cu-toast.cu-toast-error { background: var(--cu-danger); }
+  .cu-toast.cu-toast-success { background: var(--cu-success); }
+
+  /* =========================================================
+   MODAL / OVERLAY VISIBILITY
+   hidden="true" must always mean completely hidden
+   ========================================================= */
+
+#customersPage .cu-overlay[hidden],
+#customersPage .cu-drawer[hidden],
+#customersPage .cu-modal[hidden],
+#customersPage .cu-toast[hidden] {
+    display: none !important;
+}
+
+/* Open states */
+#customersPage .cu-overlay:not([hidden]) {
+    display: block;
+}
+
+#customersPage .cu-drawer:not([hidden]) {
+    display: flex;
+}
+
+#customersPage .cu-modal:not([hidden]) {
+    display: flex;
+}
+
+#customersPage .cu-toast:not([hidden]) {
+    display: block;
+}
+
+  @media (max-width: 640px) {
+    #customersPage { padding: 16px 12px 90px; }
+    .cu-header { flex-direction: column; }
+    .cu-btn-primary { width: 100%; }
+    .cu-availability-queue { padding: 13px; }
+    .cu-request-row { align-items: flex-start; flex-wrap: wrap; }
+    .cu-request-main { flex-basis: calc(100% - 55px); }
+    .cu-request-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .cu-request-actions .cu-btn { width: 100%; white-space: normal; }
+    .cu-toolbar { flex-direction: column; align-items: stretch; }
+    .cu-filters { overflow-x: auto; flex-wrap: nowrap; }
+    .cu-drawer { width: 100vw; max-width: 100vw; }
+    .cu-modal { width: 100vw; max-width: 100vw; max-height: 100vh; height: 100vh; border-radius: 0; top: 0; left: 0; transform: none; }
+    .cu-dl-row { grid-template-columns: 1fr; gap: 2px; }
+    .cu-dl-value { text-align: left; }
+    .cu-choice-grid { grid-template-columns: 1fr; }
+    .cu-field-row { flex-direction: column; gap: 0; }
+    .cu-unit-grid { grid-template-columns: 1fr; }
+    .cu-unit-panel-heading { flex-direction: column; }
+  }
+</style>

@@ -1,0 +1,103 @@
+.analytics-page {
+  --analytics-ink: #172033;
+  --analytics-muted: #687386;
+  --analytics-border: #e4e8ef;
+  --analytics-surface: #fff;
+  --analytics-primary: #34428f;
+  --analytics-soft: #f5f7fb;
+  color: var(--analytics-ink);
+  padding: 4px 0 36px;
+}
+
+.analytics-page * { box-sizing: border-box; }
+.analytics-page [hidden] { display: none !important; }
+
+.analytics-header {
+  align-items: flex-start;
+  display: flex;
+  gap: 20px;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.analytics-header h1 { font-size: 24px; margin: 0; }
+.analytics-eyebrow { color: var(--analytics-primary); font-size: 11px; font-weight: 700; letter-spacing: .08em; margin: 0 0 5px; }
+.analytics-subtitle { color: var(--analytics-muted); margin: 5px 0 0; }
+.analytics-range { align-items: center; color: var(--analytics-muted); display: flex; flex-wrap: wrap; font-size: 12px; gap: 8px; }
+.analytics-range select { background: var(--analytics-surface); border: 1px solid var(--analytics-border); border-radius: 8px; color: var(--analytics-ink); padding: 9px 11px; }
+
+.analytics-breadcrumb, .analytics-domains { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.analytics-nav-button {
+  background: var(--analytics-surface);
+  border: 1px solid var(--analytics-border);
+  border-radius: 999px;
+  color: var(--analytics-ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 13px;
+}
+.analytics-nav-button:hover, .analytics-nav-button[aria-current="page"] { background: #edf0fb; border-color: #cbd1ed; color: var(--analytics-primary); }
+.analytics-domain-select { align-items: center; color: var(--analytics-muted); display: flex; flex-wrap: wrap; font-size: 13px; gap: 8px; }
+.analytics-domain-select select { background: var(--analytics-surface); border: 1px solid var(--analytics-border); border-radius: 8px; color: var(--analytics-ink); font: inherit; padding: 8px 11px; min-width: 190px; }
+
+.analytics-state { color: var(--analytics-muted); padding: 18px 4px; }
+.analytics-state[data-error="true"] { color: #a52a2a; }
+.analytics-state button { background: #fff; border: 1px solid var(--analytics-border); border-radius: 7px; cursor: pointer; margin-left: 8px; padding: 6px 10px; }
+.analytics-note { color: var(--analytics-muted); font-size: 12px; margin: 0 0 12px; }
+
+.analytics-metrics { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); margin-bottom: 18px; }
+.analytics-metric, .analytics-panel, .analytics-entity {
+  background: var(--analytics-surface);
+  border: 1px solid var(--analytics-border);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(23, 32, 51, .04);
+}
+.analytics-metric { min-height: 96px; padding: 15px; }
+.analytics-metric-label { color: var(--analytics-muted); font-size: 12px; margin: 0 0 9px; }
+.analytics-metric-value { font-size: 20px; font-variant-numeric: tabular-nums; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
+.analytics-metric-description { color: var(--analytics-muted); font-size: 11px; line-height: 1.4; margin: 8px 0 0; }
+.analytics-content { display: grid; gap: 14px; }
+.analytics-panel { padding: 17px; }
+.analytics-panel h2 { font-size: 15px; margin: 0 0 14px; }
+.analytics-domain-grid, .analytics-entity-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.analytics-domain-card, .analytics-entity { color: inherit; text-align: left; }
+.analytics-domain-card {
+  background: var(--analytics-surface);
+  border: 1px solid var(--analytics-border);
+  border-radius: 12px;
+  cursor: pointer;
+  padding: 16px;
+  transition: box-shadow .16s ease, transform .16s ease;
+}
+.analytics-domain-card:hover, .analytics-entity:hover { box-shadow: 0 7px 18px rgba(23, 32, 51, .1); transform: translateY(-2px); }
+.analytics-domain-card h3, .analytics-entity h3 { font-size: 14px; margin: 0 0 7px; }
+.analytics-domain-card p { color: var(--analytics-muted); font-size: 12px; margin: 0; }
+.analytics-unsupported { color: #815d22 !important; margin-top: 11px !important; }
+.analytics-entity { border: 1px solid var(--analytics-border); cursor: pointer; padding: 15px; }
+.analytics-entity-status { color: var(--analytics-muted); font-size: 12px; margin: 0 0 12px; text-transform: capitalize; }
+.analytics-entity-stats { display: flex; flex-wrap: wrap; gap: 14px; }
+.analytics-entity-stat { min-width: 90px; }
+.analytics-entity-stat span { color: var(--analytics-muted); display: block; font-size: 11px; margin-bottom: 3px; }
+.analytics-entity-stat small { color: var(--analytics-muted); display: block; font-size: 10px; line-height: 1.35; margin-top: 4px; max-width: 190px; }
+.analytics-entity-stat strong { font-size: 13px; font-variant-numeric: tabular-nums; }
+.analytics-cashflow { display: grid; gap: 10px; }
+.analytics-cashflow-row { align-items: center; display: grid; gap: 12px; grid-template-columns: minmax(72px, 110px) 1fr; }
+.analytics-cashflow-date { color: var(--analytics-muted); font-size: 12px; }
+.analytics-cashflow-bars { display: grid; gap: 5px; }
+.analytics-bar-line { align-items: center; display: flex; gap: 8px; }
+.analytics-bar-label { color: var(--analytics-muted); font-size: 10px; min-width: 62px; }
+.analytics-bar-track { background: var(--analytics-soft); border-radius: 5px; flex: 1; height: 7px; overflow: hidden; }
+.analytics-bar-fill { background: var(--analytics-primary); border-radius: inherit; height: 100%; }
+.analytics-bar-fill.expected { background: #6b63c7; }
+.analytics-bar-fill.deposits { background: #398c80; }
+.analytics-bar-fill.expenses { background: #c1852a; }
+.analytics-bar-value { font-size: 11px; font-variant-numeric: tabular-nums; min-width: 60px; text-align: right; }
+.analytics-empty { background: var(--analytics-soft); border-radius: 9px; color: var(--analytics-muted); font-size: 13px; padding: 18px; }
+
+@media (max-width: 620px) {
+  .analytics-header { flex-direction: column; }
+  .analytics-range { justify-content: space-between; width: 100%; }
+  .analytics-range select { flex: 1; }
+  .analytics-header h1 { font-size: 21px; }
+}

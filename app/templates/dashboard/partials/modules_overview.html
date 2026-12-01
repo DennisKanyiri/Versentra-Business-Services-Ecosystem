@@ -1,0 +1,713 @@
+{# UOMS Modules Overview — Jinja2 Template #}
+{# Requires Font Awesome 6 and Inter font in base template #}
+
+{# ── Computed totals via Jinja namespace ── #}
+{% set ns = namespace(total_units=0, total_employees=0, total_activity=0) %}
+{% for module in module_data %}
+  {% for branch in module.branches %}
+    {% set ns.total_units = ns.total_units + 1 %}
+    {% set ns.total_employees = ns.total_employees + branch.employees|length %}
+    {% set ns.total_activity = ns.total_activity + branch.today_activity %}
+  {% endfor %}
+{% endfor %}
+
+<div class="uoms-overview">
+<style>
+  .uoms-overview{font-family:'Inter',-apple-system,sans-serif;font-size:13px;line-height:1.5;color:#1e293b;background:#f1f5f9;min-height:100vh;-webkit-font-smoothing:antialiased}
+  .uoms-overview *{box-sizing:border-box;margin:0;padding:0}
+
+  /* ── Tokens ── */
+  .uoms-overview{
+    --blue:#2563eb;--blue-l:#eff6ff;--blue-m:#dbeafe;
+    --green:#16a34a;--green-l:#f0fdf4;
+    --amber:#d97706;--amber-l:#fffbeb;
+    --purple:#7c3aed;--purple-l:#f5f3ff;
+    --teal:#0f766e;--teal-l:#ccfbf1;
+    --card:#fff;--border:#e2e8f0;
+    --muted:#64748b;--light:#94a3b8;
+    --sh-sm:0 1px 2px rgba(0,0,0,.05),0 1px 4px rgba(0,0,0,.04);
+    --sh:0 4px 14px rgba(0,0,0,.08);
+    --sh-lg:0 18px 44px rgba(0,0,0,.13);
+  }
+
+  /* ── Organisation header ── */
+  .oh{
+    background:#0f172a;
+    padding:13px 20px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;gap:12px;flex-wrap:wrap
+  }
+
+    .ologo{
+      width:38px;
+      height:38px;
+      border-radius:9px;
+      background:var(--blue);
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:13px;
+      font-weight:700;
+      color:#fff;
+      border:1.5px solid rgba(255,255,255,.2);
+      flex-shrink:0
+  }
+
+    .oname{
+      font-size:18px;
+      font-weight:600;
+      color:#f8fafc
+  }
+
+    .ows{
+      font-size:16px;
+      color:rgba(255,255,255,.45);
+      display:flex;
+      align-items:center;
+      gap:4px;
+      margin-top:1px
+  }
+
+    .ostats{
+      display:flex;
+      gap:7px;
+      flex-wrap:wrap
+  }
+  .ostat{
+    background:rgba(255,255,255,.07);
+    border:1px solid rgba(255,255,255,.1);
+    border-radius:8px;
+    padding:6px 11px;
+    text-align:center
+  }
+  .osv{
+    font-size:17px;
+    font-weight:600;
+    color:#fff;
+    line-height:1
+  }
+  .osl{
+    font-size:15px;
+    color:rgba(255,255,255,.5);
+    text-transform:uppercase;
+    letter-spacing:.05em;
+    margin-top:2px
+  }
+  .osrch{
+    display:flex;
+    align-items:center;
+    gap:6px;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:8px;
+    padding:6px 11px;
+    min-width:185px
+  }
+  .osrch:focus-within{
+    background:rgba(255,255,255,.13);
+    border-color:rgba(255,255,255,.25)
+  }
+  .osrch input{
+    background:none;
+    border:none;
+    outline:none;
+    color:#fff;
+    font-size:13px;
+    font-family:inherit;
+    width:100%
+  }
+  .osrch input::placeholder{
+    color:rgba(255,255,255,.32)
+  }
+
+  /* ── Layout ── */
+  .mn{
+    padding:16px 2px;
+    /*max-width:1280px;*/
+    margin:0 auto
+}
+  .shr{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    margin-bottom:12px
+  }
+  .stl{
+    font-size:15px;
+    font-weight:600;color:var(--muted);
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    display:flex;
+    align-items:center;
+    gap:5px
+  }
+
+  /* ── Module card ── */
+  .mc{
+    background:var(--card);
+    border:0.5px solid var(--border);
+    border-radius:12px;
+    margin-bottom:9px;
+    box-shadow:var(--sh-sm);
+    overflow:hidden;
+    transition:box-shadow .2s
+  }
+  .mc:hover{
+    box-shadow:var(--sh)
+  }
+  .mhdr{
+    padding:11px 15px;
+    display:flex;
+    align-items:center;
+    gap:11px;
+    cursor:pointer;
+    user-select:none;
+    position:relative;
+    overflow:hidden;
+    transition:background .12s
+  }
+
+  .mhdr:hover{
+    background:rgba(0,0,0,.015)
+  }
+  .mico{
+    width:44px;
+    height:44px;
+    border-radius:8px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:17px;
+    flex-shrink:0
+  }
+  .mnm{
+    font-size:20px;
+    font-weight:400;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap
+  }
+  .mdsc{
+    font-size:16px;
+    color:var(--muted);
+    margin-top:1px
+  }
+  .mchips{
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px;
+    margin-top:7px
+  }
+  .chip{
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:15px;
+    font-weight:500;
+    white-space:nowrap
+  }
+
+  .cbl{
+  background:#eff6ff;
+  color:#1e40af;
+  }
+
+  .cgr{
+    background:#ecfdf5;
+    color:#166534;
+  }
+
+  .cam{
+    background:#fffbeb;
+    color:#b45309;
+  }
+
+  .csl{
+    background:#f8fafc;
+    color:#64748b;
+  }
+
+  .cpu{
+    background:#faf5ff;
+    color:#7c3aed;
+  }
+
+  .cte{
+    background:#f0fdfa;
+    color:#0f766e;
+  }
+
+  .mr{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    flex-shrink:0
+  }
+  .bdg{
+    padding:2px 7px;
+    border-radius:20px;
+    font-size:10px;
+    font-weight:600
+  }
+  .bact{
+    background:#dcfce7;
+    color:#15803d}.binact{background:#fee2e2;
+    color:#991b1b
+  }
+  .hd{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    flex-shrink:0;
+    display:inline-block
+  }
+  .hok{
+    background:#22c55e;
+    box-shadow:0 0 0 3px #dcfce7
+  }
+  .hwn{
+    background:#f59e0b;
+    box-shadow:0 0 0 3px #fef3c7
+  }
+  .her{
+    background:#ef4444;
+    box-shadow:0 0 0 3px #fee2e2}
+
+  /* ── Buttons ── */
+  .btn{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    padding:5px 10px;
+    border-radius:7px;
+    font-size:17px;
+    font-weight:500;
+    font-family:inherit;
+    cursor:pointer;
+    transition:all .15s;
+    border:0.5px solid var(--border);
+    background:var(--card);
+    color:var(--muted);
+    white-space:nowrap
+  }
+  .btn:hover{
+    background:#f8fafc;
+    color:#1e293b
+  }
+  .btn:active{
+    transform:scale(.97)
+  }
+  .bpri{
+    background:var(--blue);
+    color:#fff;
+    border-color:var(--blue)
+  }
+  .bpri:hover{
+    background:#1d4ed8}.bexp{padding:5px 8px
+  }
+
+  /* ── Units panel ── */
+  .up{
+    display:none;
+    padding:0 15px 15px
+  }
+  .up.open{
+    display:block;
+    /*background-color: #e8e8ef;*/
+    padding-top: 5px;
+  }
+  .ugrid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(355px,1fr));
+    gap:15px
+  }
+
+  /* ── Unit card ── */
+  .uc{background:var(--card);border:0.5px solid var(--border);border-radius:10px;padding:11px;cursor:pointer;transition:transform .18s,box-shadow .18s;position:relative;overflow:hidden}
+  .uc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--uc,var(--blue));opacity:0;transition:opacity .18s}
+  .uc:hover{transform:translateY(-3px);box-shadow:var(--sh)}
+  .uc:hover::before{opacity:1}
+  .uc.main{border-left:2.5px solid var(--uc,var(--blue));border-radius:0 10px 10px 0}
+  .utop{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px}
+  .uico{width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+  .ubdgs{display:flex;gap:4px;align-items:center}
+  .bmain{background:#dbeafe;color:#1d4ed8;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase}
+  .bbranch{background:#f1f5f9;color:var(--muted);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600}
+  .unm{
+    font-size:17px;
+    font-weight:600;
+    margin-bottom:2px;
+    line-height:1.3
+  }
+  .uloc{
+    font-size:15px;
+    color:var(--muted);
+    display:flex;
+    align-items:center;
+    gap:4px;
+    margin-bottom:7px
+  }
+  .umgr{display:flex;align-items:center;gap:6px;padding:5px 7px;background:#f8fafc;border-radius:6px;margin-bottom:7px;font-size:11px;color:var(--muted)}
+  .mav{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0}
+  .pon{background:#dcfce7;color:#15803d;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;margin-left:auto}
+  .poff{background:#f1f5f9;color:var(--muted);padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600;margin-left:auto}
+  .ustats{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;margin-bottom:9px}
+  .us{
+    display:flex;
+    align-items:center;
+    gap:5px;
+    font-size:17px;
+    color:var(--muted)
+  }
+  .us i{
+    font-size:15px;
+    color:var(--light);
+    width:12px;
+    text-align:center
+  }
+  .us strong{
+    color:#1e293b;
+    font-weight:500
+  }
+  .uft{
+    border-top:0.5px solid var(--border);
+    padding-top:8px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;gap:5px
+  }
+  .uacts{
+    display:flex;
+    gap:4px;
+    flex-wrap:wrap
+  }
+  .syok{
+    font-size:10px;
+    color:#15803d;
+    display:flex;
+    align-items:center;
+    gap:3px
+  }
+
+  .sypd{
+    font-size:10px;
+    color:#92400e;
+    display:flex;
+    align-items:center;
+    gap:3px
+  }
+
+  /* ── Employee Modal ── */
+  .emp-modal-overlay{
+    display:none;
+    position:fixed;
+    inset:0;
+    background:rgba(15,23,42,.55);
+    z-index:1000;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    backdrop-filter:blur(4px)
+  }
+  .emp-modal-overlay.open{display:flex}
+  .emp-modal{background:var(--card);border-radius:14px;width:100%;max-width:510px;max-height:80vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg)}
+  .emp-mhd{padding:12px 16px;border-bottom:0.5px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+  .emp-mtl{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+  .emp-mcls{background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;padding:4px;border-radius:6px;transition:color .12s,background .12s}
+  .emp-mcls:hover{color:#1e293b;background:#f1f5f9}
+  .emp-tb{padding:8px 16px;border-bottom:0.5px solid var(--border);display:flex;gap:6px;align-items:center;flex-wrap:wrap;flex-shrink:0}
+  .emp-srch{flex:1;min-width:130px;display:flex;align-items:center;gap:6px;background:#f8fafc;border:0.5px solid var(--border);border-radius:7px;padding:5px 10px}
+  .emp-srch input{background:none;border:none;outline:none;font-family:inherit;font-size:12px;color:#1e293b;width:100%}
+  .emp-body{padding:8px 16px;overflow-y:auto;flex:1}
+  .emp-item{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:7px;transition:background .1s}
+  .emp-item:hover{background:#f8fafc}
+  .emp-av{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0}
+  .emp-name{font-size:12px;font-weight:500}
+  .emp-role{font-size:11px;color:var(--muted)}
+  .emp-dept{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:600}
+
+  /* ── Payment Modal ── */
+  .pay-modal-overlay{display:none;position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:1000;align-items:center;justify-content:center;padding:24px;backdrop-filter:blur(4px)}
+  .pay-modal-overlay.open{display:flex}
+  .pay-modal{background:var(--card);border-radius:14px;width:100%;max-width:480px;max-height:80vh;display:flex;flex-direction:column;box-shadow:var(--sh-lg)}
+  .pay-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:0.5px solid var(--border);border-radius:8px;margin-bottom:6px;transition:background .1s}
+  .pay-item:hover{background:#f8fafc}
+  .pay-icon{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+  .pay-def{background:#fef3c7;color:#92400e;padding:2px 6px;border-radius:4px;font-size:10px;font-weight:600}
+
+  /* ── Ripple ── */
+  .rp{position:relative;overflow:hidden}
+  .rpl{position:absolute;border-radius:50%;background:rgba(37,99,235,.1);transform:scale(0);animation:rpa .5s linear;pointer-events:none}
+  @keyframes rpa{to{transform:scale(4);opacity:0}}
+
+  @media(max-width:560px){
+    .oh{padding:10px 12px}
+    .ostats{display:none}
+    .mn{padding:10px 12px}
+    .ugrid{grid-template-columns:1fr}
+    .mchips{display:none}
+  }
+</style>
+
+<!-- ══════════════════════════════════
+     LEVEL 1 — ORGANISATION HEADER
+════════════════════════════════════ -->
+<div class="oh">
+  <div style="display:flex;align-items:center;gap:10px">
+    {% if organization.logo %}
+      <img src="{{ organization.logo }}" alt="{{ organization.name }}" style="width:38px;height:38px;border-radius:9px;object-fit:cover">
+    {% else %}
+      <div class="ologo">{{ organization.name[:2]|upper }}</div>
+    {% endif %}
+    <div>
+      <div class="oname">{{ organization.name }}</div>
+      <div class="ows"><i class="fa fa-layer-group" style="font-size:11px"></i>{{ organization.workspace }}</div>
+    </div>
+  </div>
+  <div class="ostats">
+    <div class="ostat">
+      <div class="osv">{{ module_data|length }}</div>
+      <div class="osl">Modules</div>
+    </div>
+    <div class="ostat">
+      <div class="osv">
+        {% set ns_u = namespace(c=0) %}{% for m in module_data %}{% set ns_u.c = ns_u.c + m.branches|length %}{% endfor %}{{ ns_u.c }}
+      </div>
+      <div class="osl">Units</div>
+    </div>
+    <div class="ostat">
+      <div class="osv">
+        {% set ns_e = namespace(c=0) %}{% for m in module_data %}{% for b in m.branches %}{% set ns_e.c = ns_e.c + b.employees|length %}{% endfor %}{% endfor %}{{ ns_e.c }}
+      </div>
+      <div class="osl">Employees</div>
+    </div>
+    <div class="ostat">
+      <div class="osv">
+        {% set ns_a = namespace(c=0) %}{% for m in module_data %}{% for b in m.branches %}{% set ns_a.c = ns_a.c + b.today_activity %}{% endfor %}{% endfor %}{{ ns_a.c }}
+      </div>
+      <div class="osl">Today</div>
+    </div>
+  </div>
+  <div class="osrch">
+    <i class="fa fa-search" style="color:rgba(255,255,255,.4);font-size:13px"></i>
+    <input type="text" placeholder="Search modules or units…" id="uoms-global-search" oninput="uomsSearch(this.value)">
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     MAIN CONTENT
+════════════════════════════════════ -->
+<div class="mn">
+  <div class="shr">
+    <div class="stl"><i class="fa fa-th-large" style="font-size:15px"></i>Modules &amp; Operating Units</div>
+    <div style="display:flex;gap:6px">
+      <button class="btn" onclick="uomsExpandAll()"><i class="fa fa-expand-alt"></i>Expand all</button>
+      <button class="btn" onclick="uomsCollapseAll()"><i class="fa fa-compress-alt"></i>Collapse</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       LEVEL 2 — MODULE CARDS
+  ════════════════════════════════ -->
+  {% for module in module_data %}
+    {% set ns_me = namespace(c=0) %}
+    {% set ns_ma = namespace(c=0) %}
+    {% set ns_mc = namespace(c=0) %}
+    {% set ns_mact = namespace(c=0) %}
+    {% set ns_mp = namespace(c=0) %}
+    {% for branch in module.branches %}
+      {% set ns_me.c = ns_me.c + branch.employees|length %}
+      {% set ns_ma.c = ns_ma.c + branch.assets_count %}
+      {% set ns_mc.c = ns_mc.c + branch.customers_count %}
+      {% set ns_mact.c = ns_mact.c + branch.today_activity %}
+      {% set ns_mp.c = ns_mp.c + branch.payment_methods|length %}
+    {% endfor %}
+
+    <div class="mc rp" id="mc-{{ module.id }}">
+      <div class="mhdr" onclick="uomsToggle('{{ module.id }}')">
+        <div class="mico" ><!--/div>style="background:{{ module.color_bg }};color:{{ module.color }}"-->
+          <i class="fa {{ module.icon }}"></i>
+        </div>
+        <div style="flex:1;min-width:0">
+          <div class="mnm">
+            {{ module.name }}
+            <span class="bdg {{ 'bact' if module.status == 'active' else 'binact' }}">
+              <span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:currentColor;margin-right:2px;vertical-align:1px"></span>
+              {{ module.status }}
+            </span>
+          </div>
+          <div class="mdsc">{{ module.description }}</div>
+          <div class="mchips">
+            <span class="chip cbl"><i class="fa fa-users"></i>{{ ns_me.c }} employees</span>
+            <span class="chip csl"><i class="fa fa-map-marker-alt"></i>{{ module.branches|length }} units</span>
+            <span class="chip cpu"><i class="fa fa-box"></i>{{ ns_ma.c }} assets</span>
+            <span class="chip cte"><i class="fa fa-user-friends"></i>{{ ns_mc.c }} customers</span>
+            <span class="chip cam"><i class="fa fa-bolt"></i>{{ ns_mact.c }} today</span>
+            <span class="chip cgr"><i class="fa fa-credit-card"></i>{{ ns_mp.c }} pay methods</span>
+          </div>
+        </div>
+        <div class="mr">
+          <div style="text-align:right;flex-shrink:0">
+            <div style="display:flex;align-items:center;gap:5px;justify-content:flex-end;margin-bottom:4px">
+              {% set has_warning = module.branches|selectattr('health_status','eq','warning')|list %}
+              {% if has_warning %}
+                <span class="hd hwn"></span><span style="font-size:15px;color:var(--muted)">Warning</span>
+              {% else %}
+                <span class="hd hok"></span><span style="font-size:15px;color:var(--muted)">Healthy</span>
+              {% endif %}
+            </div>
+            <div style="font-size:15px;color:var(--light);display:flex;align-items:center;gap:3px">
+              <i class="fa fa-sync-alt" style="color:#22c55e"></i>Synced
+            </div>
+          </div>
+          <button class="btn" onclick="event.stopPropagation()"><i class="fa fa-cog"></i>Configure</button>
+          <button class="btn bexp rp" id="eb-{{ module.id }}" onclick="uomsToggle('{{ module.id }}');event.stopPropagation()">
+            <i class="fa fa-chevron-down" id="ebi-{{ module.id }}"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- ══════════════════════════
+           LEVEL 3 — OPERATING UNITS
+      ════════════════════════════ -->
+      <div class="up" id="up-{{ module.id }}">
+        <div class="ugrid">
+          {% for branch in module.branches %}
+          <div class="uc rp {{ 'main' if branch.is_main }}"
+               style="--uc: red" 
+               onclick="uomsOpenWorkspace('{{ branch.id }}')">
+            <div class="utop">
+              <div class="uico" style="background:white;color:grey">
+                <i class="fa {{ branch.icon|default('fa-map-marker-alt') }}"></i>
+              </div>
+              <div class="ubdgs">
+                {% if branch.is_main %}<span class="bmain">Main</span>{% else %}<span class="bbranch">Branch</span>{% endif %}
+                <span class="hd {{ 'hok' if branch.health_status == 'healthy' else 'hwn' if branch.health_status == 'warning' else 'her' }}"
+                      title="{{ branch.health_status|title }}"></span>
+              </div>
+            </div>
+            <div class="unm">{{ branch.name }}</div>
+            <div class="uloc"><i class="fa fa-map-marker-alt"></i>{{ branch.location }}</div>
+            <div class="umgr">
+              <div class="mav" style="background:#FFF7ED";color:gold">
+                {{ branch.manager.split()[0][0] ~ branch.manager.split()[-1][0] }}
+              </div>
+              <span>{{ branch.manager }}</span>
+              {% if branch.payroll_enabled %}
+                <span class="pon"><i class="fa fa-check" style="font-size:10px"></i>Payroll</span>
+              {% else %}
+                <span class="poff">No payroll</span>
+              {% endif %}
+            </div>
+            <div class="ustats">
+              <div class="us"><i class="fa fa-users"></i><strong>{{ branch.employees|length }}</strong>&nbsp;Employees</div>
+              <div class="us"><i class="fa fa-box"></i><strong>{{ branch.assets_count }}</strong>&nbsp;Assets</div>
+              <div class="us"><i class="fa fa-user-friends"></i><strong>{{ branch.customers_count }}</strong>&nbsp;Customers</div>
+              <div class="us"><i class="fa fa-bolt"></i><strong>{{ branch.today_activity }}</strong>&nbsp;Today</div>
+              <div class="us"><i class="fa fa-credit-card"></i><strong>{{ branch.payment_methods|length }}</strong>&nbsp;Pay methods</div>
+              <div class="us"><i class="fa fa-clock"></i><span style="color:var(--muted)">{{ branch.last_activity }}</span></div>
+            </div>
+            <div class="uft">
+              <div class="uacts">
+                <button class="btn" onclick="uomsOpenEmp('{{ module.id }}','{{ branch.id }}');event.stopPropagation()">
+                  <i class="fa fa-users"></i>Staff
+                </button>
+                <button class="btn" onclick="uomsOpenPay('{{ module.id }}','{{ branch.id }}');event.stopPropagation()">
+                  <i class="fa fa-credit-card"></i>Pay
+                </button>
+                <button class="btn" title="Configure" onclick="event.stopPropagation()">
+                  <i class="fa fa-cog"></i>
+                </button>
+                <button class="btn bpri" onclick="uomsOpenWorkspace('{{ branch.id }}');event.stopPropagation()">
+                  <i class="fa fa-external-link-alt"></i>Open
+                </button>
+              </div>
+              {% if branch.sync_status == 'synced' %}
+                <span class="syok"><i class="fa fa-check-circle" style="font-size:12px"></i>Synced</span>
+              {% else %}
+                <span class="sypd"><i class="fa fa-clock" style="font-size:12px"></i>Pending</span>
+              {% endif %}
+            </div>
+
+            {# Hidden employee data for modal — no inline lists exposed #}
+            <div id="emp-store-{{ branch.id }}" style="display:none"
+                 data-branch="{{ branch.name }}"
+                 data-module-color="{{ module.color }}"
+                 data-module-bg="{{ module.color_bg }}">
+              {% for emp in branch.employees %}
+              <span class="emp-entry"
+                    data-name="{{ emp.name }}"
+                    data-role="{{ emp.role }}"
+                    data-dept="{{ emp.department }}"
+                    data-color="{{ emp.avatar_color|default('#eff6ff') }}"
+                    data-text-color="{{ emp.avatar_text_color|default('#1d4ed8') }}"></span>
+              {% endfor %}
+            </div>
+
+            {# Hidden payment data for modal #}
+            <div id="pay-store-{{ branch.id }}" style="display:none" data-branch="{{ branch.name }}">
+              {% for method in branch.payment_methods %}
+              <span class="pay-entry"
+                    data-name="{{ method.name }}"
+                    data-icon="{{ method.icon|default('fa-credit-card') }}"
+                    data-color="{{ method.color }}"
+                    data-bg="{{ method.bg_color }}"
+                    data-default="{{ '1' if method.is_default else '0' }}"
+                    data-desc="{{ method.description }}"></span>
+              {% endfor %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- ══════════════════════════════════
+     EMPLOYEE MODAL
+════════════════════════════════════ -->
+<div class="emp-modal-overlay" id="uoms-emp-modal" onclick="if(event.target.id==='uoms-emp-modal')uomsCloseModal('emp')">
+  <div class="emp-modal" onclick="event.stopPropagation()">
+    <div class="emp-mhd">
+      <div class="emp-mtl" id="emp-modal-title"><i class="fa fa-users" style="color:var(--blue)"></i>Employees</div>
+      <button class="emp-mcls" onclick="uomsCloseModal('emp')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="emp-tb">
+      <div class="emp-srch"><i class="fa fa-search" style="color:var(--light);font-size:12px"></i>
+        <input type="text" placeholder="Search staff…" oninput="uomsFilterEmps(this.value)">
+      </div>
+      <button class="btn bpri" onclick="event.stopPropagation()"><i class="fa fa-plus"></i>Add employee</button>
+    </div>
+    <div class="emp-tb" style="border-top:none;padding-top:0;gap:4px" id="emp-filters">
+      <button class="btn" style="background:#f1f5f9;color:var(--blue)" onclick="uomsActFilter(this)">All</button>
+      <button class="btn" onclick="uomsActFilter(this)">Departments</button>
+      <button class="btn" onclick="uomsActFilter(this)">Payroll</button>
+      <button class="btn" onclick="uomsActFilter(this)">Attendance</button>
+      <button class="btn" onclick="uomsActFilter(this)">Roles</button>
+    </div>
+    <div class="emp-body" id="emp-modal-body"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     PAYMENT MODAL
+════════════════════════════════════ -->
+<div class="pay-modal-overlay" id="uoms-pay-modal" onclick="if(event.target.id==='uoms-pay-modal')uomsCloseModal('pay')">
+  <div class="pay-modal" onclick="event.stopPropagation()">
+    <div class="emp-mhd">
+      <div class="emp-mtl" id="pay-modal-title"><i class="fa fa-credit-card" style="color:var(--blue)"></i>Payments</div>
+      <button class="emp-mcls" onclick="uomsCloseModal('pay')"><i class="fa fa-times"></i></button>
+    </div>
+    <div class="emp-tb">
+      <button class="btn bpri"><i class="fa fa-plus"></i>Add method</button>
+      <button class="btn"><i class="fa fa-cog"></i>Configure</button>
+      <button class="btn"><i class="fa fa-chart-bar"></i>Reports</button>
+    </div>
+    <div class="emp-body" id="pay-modal-body"></div>
+  </div>
+</div>
+</div>

@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UOMS — Unified Operations Management System</title>
+<meta name="description" content="UOMS brings the operations of a business together in one connected system — people, customers, communication, payments, and insight, in one platform.">
+<meta name="theme-color" content="#0b5f5a">
+<link rel="icon" href="{{ favicon_url|default('#', true) }}">
+<link rel="stylesheet" href="{{ url_for('home.static', filename='home.css') }}">
+<script defer src="{{ url_for('home.static', filename='home.js') }}"></script>
+</head>
+<body>
+
+{#
+  ---------------------------------------------------------------------
+  CONFIGURABLE DATA — every block below falls back to a sensible static
+  default via Jinja's `default()` filter, so this template never errors
+  on an undefined variable, and the route can start passing any of these
+  from Flask later (e.g. `modules=...`, `plans=...`) with zero template
+  changes required beyond removing the fallback if you want it strict.
+  ---------------------------------------------------------------------
+#}
+{% set modules = modules|default([
+  {
+    "icon": "🏢", "name": "Property Management",
+    "description": "Manage properties, tenants, leases, rent collection, and maintenance.",
+    "capabilities": ["Tenants & leases", "Rent collection", "Maintenance requests", "Multi-property portfolios"]
+  },
+  {
+    "icon": "🛍️", "name": "Retail & Commerce",
+    "description": "Manage inventory, sales, customers, suppliers, and point of sale.",
+    "capabilities": ["Point of sale", "Inventory & stock", "Customer accounts", "Supplier management"]
+  },
+  {
+    "icon": "🏨", "name": "Hospitality",
+    "description": "Manage hotels, bookings, guests, rooms, and related services.",
+    "capabilities": ["Room bookings", "Guest profiles", "Service requests", "Front-desk operations"]
+  },
+  {
+    "icon": "🏗️", "name": "Construction",
+    "description": "Manage projects, contractors, materials, budgets, and site activities.",
+    "capabilities": ["Project tracking", "Material & supplier records", "Budgets", "Site activity logs"]
+  }
+], true) %}
+
+{% set future_domains = future_domains|default([
+  "Agriculture", "Manufacturing", "Warehousing", "Fleet & Transport",
+  "Healthcare", "Education", "Equipment & Assets", "Projects & Contracts"
+], true) %}
+
+{% set plans = plans|default([
+  {
+    "name": "Free Trial", "price": None, "period": "1 month", "highlight": false,
+    "description": "Full taste of UOMS with no commitment.",
+    "features": ["Core UOMS access", "1 business module", "Up to 5 users", "Email support"],
+    "cta_label": "Start free trial", "cta_action": "trial"
+  },
+  {
+    "name": "Starter", "price": None, "period": "per month", "highlight": false,
+    "description": "For small businesses running day-to-day operations.",
+    "features": ["1–2 modules", "Up to 15 users", "Standard reports", "Email support"],
+    "cta_label": "Talk to us", "cta_action": "contact"
+  },
+  {
+    "name": "Business", "price": None, "period": "per month", "highlight": true,
+    "description": "For growing organizations needing more scale.",
+    "features": ["Multiple modules", "Unlimited users", "Multiple locations", "Role-based permissions", "Priority support"],
+    "cta_label": "Start free trial", "cta_action": "trial"
+  },
+  {
+    "name": "Enterprise", "price": None, "period": "custom", "highlight": false,
+    "description": "For large organizations with custom requirements.",
+    "features": ["Custom deployment", "Multiple business units", "Dedicated support", "Custom integrations"],
+    "cta_label": "Contact sales", "cta_action": "contact"
+  }
+], true) %}
+
+{% set trial_url = trial_url|default('#register', true) %}
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+<!-- ============================================================ HEADER ============================================================ -->
+<header class="site-header" id="siteHeader">
+  <div class="header-inner">
+    <a href="#top" class="brand" aria-label="UOMS home">
+      <span class="brand-mark" aria-hidden="true">U</span>
+      <span class="brand-name">UOMS</span>
+    </a>
+
+    <nav class="main-nav" id="mainNav" aria-label="Primary">
+      <a href="#what-is-uoms">What is UOMS</a>
+      <a href="#solutions">Solutions</a>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#downloads">Downloads</a>
+      <a href="#support">Support</a>
+    </nav>
+
+    <div class="header-actions">
+      <button type="button" class="btn btn-ghost" data-action="open-login">Sign in</button>
+      <a href="{{ trial_url }}" class="btn btn-primary" data-action="open-register">Start Free Trial</a>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+
+  <div class="mobile-nav" id="mobileNav" hidden>
+    <a href="#what-is-uoms">What is UOMS</a>
+    <a href="#solutions">Solutions</a>
+    <a href="#features">Features</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#downloads">Downloads</a>
+    <a href="#support">Support</a>
+    <div class="mobile-nav-actions">
+      <button type="button" class="btn btn-secondary" data-action="open-login">Sign in</button>
+      <a href="{{ trial_url }}" class="btn btn-primary" data-action="open-register">Start Free Trial</a>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<div id="top"></div>
+
+<!-- ============================================================ HERO ============================================================ -->
+<section class="hero" id="what-is-uoms">
+  <div class="hero-inner">
+    <div class="hero-copy reveal">
+      <span class="eyebrow">Unified Operations Management System</span>
+      <h1>Run your business. Connect your people. Manage everything with UOMS.</h1>
+      <p class="hero-sub">
+        UOMS brings operations, people, customers, records, communication, and payments
+        into one connected platform — so your <b><i> Business</i></b> or <b><i> Businesses</i></b> runs from a single source of truth,
+        and the people you serve can reach you from wherever they are.
+      </p>
+      <div class="hero-ctas">
+        <a href="{{ trial_url }}" class="btn btn-primary btn-lg" data-action="open-register">Start 1-Month Free Trial</a>
+        <a href="#solutions" class="btn btn-outline btn-lg">Explore UOMS</a>
+      </div>
+      <div class="hero-minor-actions">
+        <button type="button" class="link-action" data-action="open-login">Sign in</button>
+        <span class="dot" aria-hidden="true">·</span>
+        <a href="#downloads" class="link-action">Download Mobile App</a>
+      </div>
+    </div>
+
+    <div class="hero-visual reveal" aria-hidden="true">
+      <div class="hero-panel">
+        <div class="panel-row">
+          <span class="panel-dot good"></span>
+          <span class="panel-label">Rent collected</span>
+          <span class="panel-value">KES 2.4M</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-dot info"></span>
+          <span class="panel-label">Active tenants</span>
+          <span class="panel-value">340</span>
+        </div>
+        <div class="panel-row">
+          <span class="panel-dot warn"></span>
+          <span class="panel-label">Open requests</span>
+          <span class="panel-value">14</span>
+        </div>
+        <div class="panel-chart">
+          <span style="--h:40%"></span><span style="--h:65%"></span><span style="--h:50%"></span>
+          <span style="--h:80%"></span><span style="--h:60%"></span><span style="--h:90%"></span><span style="--h:72%"></span>
+        </div>
+      </div>
+      <div class="hero-float hero-float-1">✅ Payment confirmed</div>
+      <div class="hero-float hero-float-2">💬 New message from tenant</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CONCEPT FLOW ============================================================ -->
+<section class="concept" aria-labelledby="conceptHeading">
+  <div class="section-inner">
+    <h2 id="conceptHeading" class="section-title reveal">One platform, every connection</h2>
+    <p class="section-sub reveal">UOMS links the parts of your business that usually live in separate tools.</p>
+
+    <div class="concept-flow">
+      {% set flow_steps = [
+        ("Business", "Your organization and its modules"),
+        ("Operations", "Day-to-day work across teams"),
+        ("People", "Employees, roles, and permissions"),
+        ("Customers", "Tenants, guests, buyers, suppliers"),
+        ("Communication", "Messages, notices, updates"),
+        ("Payments", "Rent, sales, invoices, receipts"),
+        ("Insights", "Reports and visibility")
+      ] %}
+      {% for name, desc in flow_steps %}
+      <div class="concept-step reveal" style="--delay: {{ loop.index0 * 80 }}ms">
+        <div class="concept-node">
+          <span class="concept-index">{{ loop.index }}</span>
+          <span class="concept-name">{{ name }}</span>
+        </div>
+        <p class="concept-desc">{{ desc }}</p>
+      </div>
+      {% if not loop.last %}<div class="concept-connector" aria-hidden="true"></div>{% endif %}
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ SOLUTIONS / MODULES ============================================================ -->
+<section class="solutions" id="solutions" aria-labelledby="solutionsHeading">
+  <div class="section-inner">
+    <h2 id="solutionsHeading" class="section-title reveal">Business solutions available today</h2>
+    <p class="section-sub reveal">UOMS is a modular operations platform that adapts to different business domains — these are the solutions live in this first release.</p>
+
+    <div class="module-grid">
+      {% for m in modules %}
+      <article class="module-card reveal" style="--delay: {{ loop.index0 * 70 }}ms">
+        <div class="module-icon" aria-hidden="true">{{ m.icon }}</div>
+        <h3>{{ m.name }}</h3>
+        <p class="module-desc">{{ m.description }}</p>
+        <ul class="module-capabilities">
+          {% for cap in m.capabilities %}<li>{{ cap }}</li>{% endfor %}
+        </ul>
+        <button type="button" class="link-action module-cta" data-action="open-register">Explore solution →</button>
+      </article>
+      {% endfor %}
+    </div>
+
+    <div class="expansion-note reveal">
+      <p><strong>Built to grow.</strong> UOMS is designed to expand into more business domains over time, including:</p>
+      <div class="chip-row">
+        {% for d in future_domains %}<span class="chip">{{ d }}</span>{% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CORE FEATURES ============================================================ -->
+<section class="features" id="features" aria-labelledby="featuresHeading">
+  <div class="section-inner">
+    <h2 id="featuresHeading" class="section-title reveal">What every module shares</h2>
+    <p class="section-sub reveal">The same account, roles, and connections work across every module you enable.</p>
+
+    <div class="feature-grid">
+      {% set features = [
+        ("👥", "People & roles", "Employees, role-based permissions, and module-specific, scoped access."),
+        ("🔗", "Business connections", "Tenants, customers, and suppliers connected to your business — with or without a login."),
+        ("🔔", "Notifications", "Service updates, reminders, and confirmations reach the right person."),
+        ("📄", "Documents", "Leases, receipts, and records kept where the work happens."),
+        ("💳", "Payments", "Rent, sales, and invoices tracked against real operational records."),
+        ("📊", "Reports & analytics", "Visibility into occupancy, sales, projects, and activity."),
+        ("🕓", "Activity tracking", "A clear trail of what happened, and who did it."),
+        ("📱", "Mobile access", "Run operations and stay reachable from a phone."),
+        ("📍", "Location services", "Branch, property, and site context built in.")
+      ] %}
+      {% for icon, title, desc in features %}
+      <div class="feature-card reveal" style="--delay: {{ loop.index0 * 50 }}ms">
+        <div class="feature-icon" aria-hidden="true">{{ icon }}</div>
+        <h3>{{ title }}</h3>
+        <p>{{ desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ CUSTOMER EXPERIENCE ============================================================ -->
+<section class="customer-xp" aria-labelledby="customerHeading">
+  <div class="section-inner">
+    <h2 id="customerHeading" class="section-title reveal">Customers aren't just records</h2>
+    <p class="section-sub reveal">UOMS connects the people a business serves — tenants, guests, buyers, suppliers — directly to how that business operates.</p>
+
+    <div class="customer-grid">
+      <div class="customer-card reveal">
+        <h3>Business connection</h3>
+        <p>A person or business can be connected to your organization through UOMS — a tenant to a property business, a guest to a hotel, a customer to a retailer, a supplier to a construction business. A connection can exist before that person ever creates a login.</p>
+      </div>
+      <div class="customer-card reveal" style="--delay:60ms">
+        <h3>Direct communication</h3>
+        <p>Messages, service updates, payment notices, requests, complaints, and confirmations flow between a business and the people connected to it — not buried in a spreadsheet.</p>
+      </div>
+      <div class="customer-card reveal" style="--delay:120ms">
+        <h3>WhatsApp <span class="status-chip planned">Planned integration</span></h3>
+        <p>UOMS is designed to extend customer communication — reminders, notifications, service requests, and payment notices — through WhatsApp. This is on the roadmap and not yet active for every business.</p>
+      </div>
+      <div class="customer-card reveal" style="--delay:180ms">
+        <h3>No login required</h3>
+        <p>A customer or supplier doesn't need a UOMS account just to be tracked by a business. A login is optional — added when it's actually useful to that person.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ HELPER BOT ============================================================ -->
+<section class="helper-bot" aria-labelledby="botHeading">
+  <div class="section-inner split">
+    <div class="reveal">
+      <span class="status-chip planned">Growing capability</span>
+      <h2 id="botHeading" class="section-title">The UOMS assistant</h2>
+      <p class="section-sub" style="margin-left:0;">
+        An assistance layer built into UOMS to help staff and customers find information,
+        navigate the system, answer common questions, and get guided through requests and
+        workflows — without digging through menus.
+      </p>
+      <ul class="plain-list">
+        <li>Helps staff find the right screen or record faster</li>
+        <li>Guides customers through common service requests</li>
+        <li>Answers frequently asked questions about a business's services</li>
+        <li>Explains a transaction, balance, or notice in plain language</li>
+      </ul>
+      <p class="muted-note">This assistance layer is part of UOMS's direction and expands over time — it is not a substitute for a business's own support team.</p>
+    </div>
+    <div class="reveal bot-visual" aria-hidden="true">
+      <div class="bot-bubble bot-bubble-in">How do I pay this month's rent?</div>
+      <div class="bot-bubble bot-bubble-out">You can pay via M-PESA from your account — I can show you the steps.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ LOCATION ============================================================ -->
+<section class="location" aria-labelledby="locationHeading">
+  <div class="section-inner split reverse">
+    <div class="reveal location-visual" aria-hidden="true">
+      <div class="map-mock">
+        <span class="map-pin" style="--x:30%; --y:40%;"></span>
+        <span class="map-pin" style="--x:60%; --y:65%;"></span>
+        <span class="map-pin" style="--x:75%; --y:30%;"></span>
+      </div>
+    </div>
+    <div class="reveal">
+      <h2 id="locationHeading" class="section-title">Location-aware, where it matters</h2>
+      <p class="section-sub" style="margin-left:0;">
+        UOMS keeps branch, property, and site context built into the way a business operates —
+        and helps the people it serves find their way, too.
+      </p>
+      <ul class="plain-list">
+        <li>Branch and location management across a business</li>
+        <li>Property and site context attached to operational records</li>
+        <li><span class="status-chip planned">Planned</span> Nearby business and service discovery for customers</li>
+        <li><span class="status-chip planned">Planned</span> Directions and map integration</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ PAYMENTS ============================================================ -->
+<section class="payments" aria-labelledby="paymentsHeading">
+  <div class="section-inner">
+    <h2 id="paymentsHeading" class="section-title reveal">Operations connected to payments</h2>
+    <p class="section-sub reveal">Rent, sales, invoices, and service payments tracked against the records they belong to.</p>
+
+    <div class="payment-grid">
+      <div class="payment-card reveal">
+        <h3>Rent &amp; invoices</h3>
+        <p>Payments tied directly to leases, sales, and service records — with a clear history and receipts.</p>
+      </div>
+      <div class="payment-card reveal" style="--delay:60ms">
+        <h3>M-PESA <span class="status-chip planned">Planned</span></h3>
+        <p>STK Push and QR-based mobile money payments are on the roadmap for the Kenyan market.</p>
+      </div>
+      <div class="payment-card reveal" style="--delay:120ms">
+        <h3>Confirmations &amp; records</h3>
+        <p>Every payment produces a confirmation and a transaction record a customer and business can both refer back to.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ WHY UOMS ============================================================ -->
+<section class="why" aria-labelledby="whyHeading">
+  <div class="section-inner">
+    <h2 id="whyHeading" class="section-title reveal">Why businesses choose UOMS</h2>
+    <div class="why-grid">
+      {% set reasons = [
+        ("One connected platform", "Operations, people, and customers in one place instead of scattered spreadsheets and apps."),
+        ("Role-based access", "Everyone sees and does exactly what their role allows — nothing more."),
+        ("Built to scale", "Add modules, locations, and users as the business grows, without switching systems."),
+        ("Customers stay connected", "The people a business serves can reach it directly through UOMS."),
+        ("Mobile-ready", "Operations don't stop at a desk."),
+        ("Clear visibility", "Reports and activity history that reflect what's actually happening.")
+      ] %}
+      {% for title, desc in reasons %}
+      <div class="why-card reveal" style="--delay: {{ loop.index0 * 50 }}ms">
+        <h3>{{ title }}</h3>
+        <p>{{ desc }}</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ PRICING ============================================================ -->
+<section class="pricing" id="pricing" aria-labelledby="pricingHeading">
+  <div class="section-inner">
+    <h2 id="pricingHeading" class="section-title reveal">Start free. Pay for what you use.</h2>
+    <p class="section-sub reveal">Every plan starts with a full 1-month free trial. Billing scales with the modules, users, locations, and features your business actually needs.</p>
+
+    <div class="pricing-grid">
+      {% for plan in plans %}
+      <div class="pricing-card reveal {{ 'highlight' if plan.highlight else '' }}" style="--delay: {{ loop.index0 * 60 }}ms">
+        {% if plan.highlight %}<span class="pricing-badge">Most popular</span>{% endif %}
+        <h3>{{ plan.name }}</h3>
+        <p class="pricing-desc">{{ plan.description }}</p>
+        <div class="pricing-amount">
+          {% if plan.price %}
+            <span class="amount">{{ plan.price }}</span><span class="period">/{{ plan.period }}</span>
+          {% else %}
+            <span class="amount amount-text">{{ plan.period }}</span>
+          {% endif %}
+        </div>
+        <ul class="pricing-features">
+          {% for f in plan.features %}<li>{{ f }}</li>{% endfor %}
+        </ul>
+        {% if plan.cta_action == 'trial' %}
+          <a href="{{ trial_url }}" class="btn btn-primary pricing-cta" data-action="open-register">{{ plan.cta_label }}</a>
+        {% else %}
+          <a href="{{ contact_url|default('#support', true) }}" class="btn btn-outline pricing-cta">{{ plan.cta_label }}</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <p class="pricing-footnote">Billing criteria (modules, users, locations, transaction volume, and more) are configured per business and may change as new capabilities ship.</p>
+  </div>
+</section>
+
+<!-- ============================================================ DOWNLOADS ============================================================ -->
+{% set downloads = [
+  {"key": "mobile", "name": "UOMS Mobile", "platform": "Android", "icon": "📱", "note": "Manage your business on the go."},
+  {"key": "desktop", "name": "UOMS Desktop", "platform": "Windows", "icon": "🖥️", "note": "Full business console for your office."},
+  {"key": "manual", "name": "User Manual", "platform": "PDF", "icon": "📄", "note": "Complete guide to using UOMS."}
+] %}
+
+<section class="downloads" id="downloads" aria-labelledby="downloadsHeading">
+  <div class="section-inner">
+
+    <h2 id="downloadsHeading" class="section-title reveal">
+      Get UOMS on your devices
+    </h2>
+
+    <p class="section-sub reveal">
+      Run UOMS from your phone, your desktop, or the web.
+    </p>
+
+    <div class="download-grid">
+
+      {% for d in downloads %}
+        <div class="download-card reveal" style="--delay: {{ loop.index0 * 60 }}ms">
+
+            <div class="download-icon" aria-hidden="true">
+                {{ d.icon }}
+            </div>
+
+            <h3>{{ d.name }}</h3>
+
+            <p class="download-platform">
+                {{ d.platform }}
+            </p>
+
+            <p class="download-note">
+                {{ d.note }}
+            </p>
+
+            <a
+                href="{{ url_for('home.download_file', key=d.key) }}"
+                class="btn btn-outline download-cta"
+            >
+                Download
+            </a>
+
+        </div>
+      {% endfor %}
+    </div>
+
+  </div>
+  <div class="resource-links reveal">
+      <a href="{{ setup_guide_url|default('#', true) }}" class="resource-link {{ 'is-disabled' if not setup_guide_url }}">Setup guide</a>
+      <a href="{{ admin_guide_url|default('#', true) }}" class="resource-link {{ 'is-disabled' if not admin_guide_url }}">Business administrator guide</a>
+      <a href="{{ customer_guide_url|default('#', true) }}" class="resource-link {{ 'is-disabled' if not customer_guide_url }}">Customer guide</a>
+      <a href="{{ release_notes_url|default('#', true) }}" class="resource-link {{ 'is-disabled' if not release_notes_url }}">Release notes</a>
+    </div>
+</section>
+
+<!-- ============================================================ SUPPORT ============================================================ -->
+<section class="support" id="support" aria-labelledby="supportHeading">
+  <div class="section-inner">
+    <h2 id="supportHeading" class="section-title reveal">Need a hand?</h2>
+    <div class="support-grid">
+      <div class="support-card reveal">
+        <h3>Help center</h3>
+        <p>Guides and answers to common questions.</p>
+        <a href="{{ help_center_url|default('#', true) }}" class="link-action">Visit help center →</a>
+      </div>
+      <div class="support-card reveal" style="--delay:60ms">
+        <h3>Email support</h3>
+        <p>Reach the UOMS team directly.</p>
+        <a href="mailto:{{ support_email|default('support@example.com', true) }}" class="link-action">{{ support_email|default('support@example.com', true) }}</a>
+      </div>
+      <div class="support-card reveal" style="--delay:120ms">
+        <h3>WhatsApp <span class="status-chip planned">Planned</span></h3>
+        <p>Direct support over WhatsApp is on the roadmap.</p>
+      </div>
+      <div class="support-card reveal" style="--delay:180ms">
+        <h3>UOMS assistant <span class="status-chip planned">Planned</span></h3>
+        <p>In-app guidance for common questions and workflows.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ FINAL CTA ============================================================ -->
+<section class="final-cta" aria-labelledby="finalCtaHeading">
+  <div class="section-inner final-cta-inner reveal">
+    <h2 id="finalCtaHeading">Ready to bring your operations together?</h2>
+    <p>Start your 1-month free trial — no long-term commitment.</p>
+    <a href="{{ trial_url }}" class="btn btn-primary btn-lg" data-action="open-register">Start your 1-month free trial</a>
+  </div>
+</section>
+
+</main>
+
+<!-- ============================================================ FOOTER ============================================================ -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark" aria-hidden="true">U</span>
+      <span class="brand-name">UOMS</span>
+      <p>One platform for business operations, people, and customers.</p>
+    </div>
+
+    <div class="footer-col">
+      <h4>Solutions</h4>
+      {% for m in modules %}<a href="#solutions">{{ m.name }}</a>{% endfor %}
+    </div>
+
+    <div class="footer-col">
+      <h4>Product</h4>
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#downloads">Downloads</a>
+    </div>
+
+    <div class="footer-col">
+      <h4>Support</h4>
+      <a href="{{ help_center_url|default('#', true) }}">Documentation</a>
+      <a href="{{ user_manual_url|default('#', true) }}">User manual</a>
+      <a href="#support">Get help</a>
+    </div>
+
+    <div class="footer-col">
+      <h4>Account</h4>
+      <button type="button" class="footer-link-btn" data-action="open-login">Sign in</button>
+      <a href="{{ trial_url }}" data-action="open-register">Start free trial</a>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span>© {{ current_year|default(2026, true) }} UOMS. All rights reserved.</span>
+    <div class="footer-legal">
+      <a href="{{ privacy_url|default('#', true) }}">Privacy</a>
+      <a href="{{ terms_url|default('#', true) }}">Terms</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ============================================================ LOGIN MODAL ============================================================ -->
+<div class="modal-overlay" id="loginOverlay" hidden></div>
+<div class="modal auth-modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" hidden>
+  <button type="button" class="modal-close" data-action="close-login" aria-label="Close">&times;</button>
+  <h2 id="loginTitle">Sign in to UOMS</h2>
+  <p class="modal-sub">Access your business dashboard.</p>
+
+  <form id="loginForm" class="auth-form" method="POST" action="{{ url_for('home.home') }}" novalidate>
+    <input type="hidden" name="action" value="login">
+    <div class="form-field">
+      <label for="loginEmail">Email</label>
+      <input type="email" id="loginEmail" name="email" autocomplete="email" required>
+    </div>
+    <div class="form-field">
+      <label for="loginPassword">Password</label>
+      <input type="password" id="loginPassword" name="password" autocomplete="current-password" required>
+    </div>
+    <p class="form-message" id="loginMessage" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary btn-block" id="loginSubmit">
+      <span class="btn-label">Sign in</span>
+      <span class="btn-spinner" hidden></span>
+    </button>
+  </form>
+
+  <p class="modal-switch">New to UOMS? <button type="button" class="link-action" data-action="switch-to-register">Start free trial</button></p>
+</div>
+
+<!-- ============================================================ REGISTRATION MODAL ============================================================ -->
+<div class="modal-overlay" id="registerOverlay" hidden></div>
+<div class="modal auth-modal" id="registerModal" role="dialog" aria-modal="true" aria-labelledby="registerTitle" hidden>
+  <button type="button" class="modal-close" data-action="close-register" aria-label="Close">&times;</button>
+  <h2 id="registerTitle">Start your free trial</h2>
+  <p class="modal-sub" id="registerSub">1 month free. No commitment.</p>
+
+  <div class="step-indicator" id="registerSteps" aria-hidden="true">
+    <span class="step-dot active" data-step="email"></span>
+    <span class="step-dot" data-step="otp"></span>
+    <span class="step-dot" data-step="password"></span>
+  </div>
+
+  <!-- Step 1: Email -->
+  <form id="registerEmailForm" class="auth-form reg-step" data-step="email" novalidate>
+    <div class="form-field">
+      <label for="registerEmail">Work email</label>
+      <input type="email" id="registerEmail" name="email" autocomplete="email" required>
+    </div>
+    <p class="form-message" id="registerEmailMessage" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary btn-block" id="registerEmailSubmit">
+      <span class="btn-label">Send verification code</span>
+      <span class="btn-spinner" hidden></span>
+    </button>
+  </form>
+
+  <!-- Step 2: OTP -->
+  <form id="registerOtpForm" class="auth-form reg-step" data-step="otp" hidden novalidate>
+    <p class="otp-copy">Enter the 6-digit code sent to <strong id="registerOtpEmail"></strong>.</p>
+    <div class="form-field">
+      <label for="registerOtp">Verification code</label>
+      <input type="text" id="registerOtp" name="otp" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" required>
+    </div>
+    <p class="form-message" id="registerOtpMessage" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary btn-block" id="registerOtpSubmit">
+      <span class="btn-label">Verify code</span>
+      <span class="btn-spinner" hidden></span>
+    </button>
+    <button type="button" class="link-action resend-link" id="resendOtpBtn">Resend code</button>
+  </form>
+
+  <!-- Step 3: Password — real form submit, full navigation, backend sets session + redirects to setup -->
+  <form id="registerPasswordForm" class="auth-form reg-step" data-step="password" method="POST" action="{{ url_for('home.home') }}" hidden novalidate>
+    <input type="hidden" name="action" value="register">
+    <p class="otp-copy">Email verified. Create a password to continue to UOMS setup.</p>
+    <div class="form-field">
+      <label for="registerPassword">Password</label>
+      <input type="password" id="registerPassword" name="password" autocomplete="new-password" minlength="8" required>
+    </div>
+    <div class="form-field">
+      <label for="registerPasswordConfirm">Confirm password</label>
+      <input type="password" id="registerPasswordConfirm" autocomplete="new-password" minlength="8" required>
+    </div>
+    <p class="form-message" id="registerPasswordMessage" role="alert" hidden></p>
+    <button type="submit" class="btn btn-primary btn-block" id="registerPasswordSubmit">
+      <span class="btn-label">Create account &amp; continue</span>
+      <span class="btn-spinner" hidden></span>
+    </button>
+  </form>
+
+  <p class="modal-switch" id="registerSwitchLine">Already have an account? <button type="button" class="link-action" data-action="switch-to-login">Sign in</button></p>
+</div>
+
+</body>
+</html>

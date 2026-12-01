@@ -1,0 +1,231 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+            <i class="fa-solid fa-user-plus"></i>
+        </div>
+
+        <div>
+
+            <h3>New Contact</h3>
+
+            <p>
+                Add a person or organization you interact with.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Contact Type</label>
+
+        <select>
+
+            <option>Individual</option>
+
+            <option>Customer</option>
+
+            <option>Client</option>
+
+            <option>Supplier</option>
+
+            <option>Tenant</option>
+
+            <option>Employee</option>
+
+            <option>Contractor</option>
+
+            <option>Organization</option>
+
+        </select>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Full Name / Organization Name</label>
+
+        <input
+            type="text"
+            placeholder="Enter name">
+
+    </div>
+
+
+    <div class="form_row">
+
+        <div class="form_group">
+
+            <label>Email</label>
+
+            <input
+                type="email"
+                placeholder="Email address">
+
+        </div>
+
+
+        <div class="form_group">
+
+            <label>Phone</label>
+
+            <input
+                type="tel"
+                placeholder="Phone number">
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Notes</label>
+
+        <textarea
+            rows="3"
+            placeholder="Additional information...">
+        </textarea>
+
+    </div>
+
+
+    <button
+        class="creation_submit_btn"
+        onclick="saveCreation('contact')">
+
+        <i class="fa-solid fa-user-plus"></i>
+
+        Create Contact
+
+    </button>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+.form_group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:7px;
+
+}
+
+.form_group label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+}
+
+.form_group input,
+.form_group select,
+.form_group textarea{
+
+    padding:12px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    outline:none;
+
+}
+
+.form_row{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:15px;
+
+}
+
+.creation_submit_btn{
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#101935;
+
+    color:white;
+
+    cursor:pointer;
+
+}
+
+.creation_submit_btn:hover{
+
+    background:#2563eb;
+
+}
+
+</style>

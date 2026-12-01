@@ -1,0 +1,400 @@
+<section class="profile_page">
+
+    <!-- PROFILE HEADER -->
+    <div class="profile_hero">
+
+        <div class="profile_identity">
+
+            <div class="profile_avatar_wrapper">
+
+                <img
+                    src="{{ url_for('dashboard.static', filename='profile.jpg') }}"
+                    alt="Profile photo"
+                    class="profile_avatar"
+                    id="profileAvatar">
+
+                <button
+                    class="change_avatar_btn"
+                    id="changeAvatarBtn"
+                    type="button"
+                    title="Change profile photo">
+
+                    <i class="fa-solid fa-camera"></i>
+
+                </button>
+
+                <input
+                    type="file"
+                    id="avatarInput"
+                    accept="image/*"
+                    hidden>
+
+            </div>
+
+            <div class="profile_identity_info">
+
+                <h1>{{ user.name }}</h1>
+
+                <p>
+                    <i class="fa-regular fa-envelope"></i>
+                    {{ user.email }}
+                </p>
+
+                <span class="profile_status">
+                    <i class="fa-solid fa-circle"></i>
+                    Active
+                </span>
+
+            </div>
+
+        </div>
+
+        <button
+            class="edit_profile_btn"
+            id="editProfileBtn"
+            type="button">
+
+            <i class="fa-solid fa-pen"></i>
+
+            Edit Profile
+
+        </button>
+
+    </div>
+
+
+    <!-- PROFILE CONTENT -->
+    <div class="profile_layout">
+
+        <!-- PERSONAL INFORMATION -->
+        <section class="profile_card">
+
+            <div class="profile_card_header">
+
+                <div>
+
+                    <h2>Personal Information</h2>
+
+                    <p>
+                        Manage your personal account information.
+                    </p>
+
+                </div>
+
+                <i class="fa-regular fa-user"></i>
+
+            </div>
+
+
+            <form id="profileForm">
+
+                <div class="profile_form_grid">
+
+                    <div class="profile_field">
+
+                        <label for="profileName">
+                            Full Name
+                        </label>
+
+                        <input
+                            type="text"
+                            id="profileName"
+                            name="name"
+                            value="{{ user.name }}"
+                            disabled>
+
+                    </div>
+
+
+                    <div class="profile_field">
+
+                        <label for="profileEmail">
+                            Email Address
+                        </label>
+
+                        <input
+                            type="email"
+                            id="profileEmail"
+                            name="email"
+                            value="{{ user.email }}"
+                            disabled>
+
+                    </div>
+
+
+                    <div class="profile_field">
+
+                        <label for="profilePhone">
+                            Phone Number
+                        </label>
+
+                        <input
+                            type="tel"
+                            id="profilePhone"
+                            name="phone"
+                            value="{{ user.phone or '' }}"
+                            disabled>
+
+                    </div>
+
+
+                    <div class="profile_field">
+
+                        <label for="profileRole">
+                            Role
+                        </label>
+
+                        <input
+                            type="text"
+                            value="{{ user.role.name if user.role else 'Not assigned' }}"
+                            disabled>
+
+                    </div>
+
+                </div>
+
+
+                <div class="profile_form_actions" id="profileFormActions">
+
+                    <button
+                        type="button"
+                        class="cancel_profile_btn"
+                        id="cancelProfileBtn">
+
+                        Cancel
+
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="save_profile_btn">
+
+                        <i class="fa-solid fa-check"></i>
+
+                        Save Changes
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </section>
+
+
+        <!-- ORGANIZATION -->
+        <section class="profile_card">
+
+            <div class="profile_card_header">
+
+                <div>
+
+                    <h2>Organization</h2>
+
+                    <p>
+                        Your UOMS workspace and organization details.
+                    </p>
+
+                </div>
+
+                <i class="fa-solid fa-building"></i>
+
+            </div>
+
+
+            <div class="organization_profile">
+
+                <div class="organization_icon">
+
+                    <i class="fa-solid fa-layer-group"></i>
+
+                </div>
+
+                <div>
+
+                    <h3>
+                        {{ user.organization.name if user.organization else 'Organization' }}
+                    </h3>
+
+                    <p>
+                        Organization workspace
+                    </p>
+
+                </div>
+
+            </div>
+
+
+            <div class="organization_details">
+
+                <div>
+
+                    <span>Organization ID</span>
+
+                    <strong>
+                        #{{ user.organization.id if user.organization else 'N/A' }}
+                    </strong>
+
+                </div>
+
+                <div>
+
+                    <span>Your Role</span>
+
+                    <strong>
+                        {{ user.role.name if user.role else 'Not assigned' }}
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- SECURITY -->
+        <section class="profile_card">
+
+            <div class="profile_card_header">
+
+                <div>
+
+                    <h2>Security</h2>
+
+                    <p>
+                        Protect your UOMS account and manage access.
+                    </p>
+
+                </div>
+
+                <i class="fa-solid fa-shield-halved"></i>
+
+            </div>
+
+
+            <div class="security_item">
+
+                <div class="security_icon">
+
+                    <i class="fa-solid fa-key"></i>
+
+                </div>
+
+                <div class="security_info">
+
+                    <h3>Password</h3>
+
+                    <p>
+                        Change your account password regularly.
+                    </p>
+
+                </div>
+
+                <button
+                    class="security_action"
+                    type="button"
+                    onclick="changePassword()">
+
+                    Change
+
+                </button>
+
+            </div>
+
+
+            <div class="security_item">
+
+                <div class="security_icon">
+
+                    <i class="fa-solid fa-mobile-screen-button"></i>
+
+                </div>
+
+                <div class="security_info">
+
+                    <h3>Two-Factor Authentication</h3>
+
+                    <p>
+                        Add an extra layer of security to your account.
+                    </p>
+
+                </div>
+
+                <label class="switch">
+
+                    <input
+                        type="checkbox"
+                        id="twoFactorToggle"
+                        {% if user.two_factor_enabled %}checked{% endif %}>
+
+                    <span class="slider"></span>
+
+                </label>
+
+            </div>
+
+        </section>
+
+
+        <!-- ACCOUNT ACTIVITY -->
+        <section class="profile_card">
+
+            <div class="profile_card_header">
+
+                <div>
+
+                    <h2>Account Activity</h2>
+
+                    <p>
+                        Review recent account activity.
+                    </p>
+
+                </div>
+
+                <i class="fa-solid fa-clock-rotate-left"></i>
+
+            </div>
+
+
+            <div class="activity_summary">
+
+                <div class="activity_summary_item">
+
+                    <i class="fa-solid fa-right-to-bracket"></i>
+
+                    <div>
+
+                        <span>Last Login</span>
+
+                        <strong>
+                            Recently
+                        </strong>
+
+                    </div>
+
+                </div>
+
+
+                <div class="activity_summary_item">
+
+                    <i class="fa-solid fa-location-dot"></i>
+
+                    <div>
+
+                        <span>Last Location</span>
+
+                        <strong id="lastLocation">
+                            Location unavailable
+                        </strong>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+        </section>
+
+    </div>
+
+</section>

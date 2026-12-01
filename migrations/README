@@ -1,0 +1,36 @@
+﻿# UOMS database migrations
+
+Alembic revisions in `versions/` are the source of truth for schema changes.
+The model definitions describe the current schema; they do not update an
+existing database by themselves.
+
+## New database
+
+1. Set `DATABASE_URL` to the empty target database.
+2. Run `flask --app app db upgrade`.
+3. Run `flask --app app uoms-seed-reference-data`.
+
+## Existing pre-Alembic UOMS database
+
+Back up and verify the backup first. Set `DATABASE_URL` to the existing
+database and run `flask --app app uoms-baseline-existing-db --confirm-backup`.
+The explicit flag confirms a restorable backup exists; the command checks that
+the database looks like UOMS and is not
+already tracked, applies the old additive compatibility updates, compares the
+schema with the current model metadata, and stamps the initial revision only
+when the comparison is clean. Do not use `db upgrade` on an existing unstamped
+database.
+
+## Future model changes
+
+1. Change the models and create a revision with
+   `flask --app app db migrate -m "describe change"`.
+2. Review the generated revision. Autogeneration is not a data migration plan.
+3. Test it against a staging copy and verify the result before production.
+4. Take a verified backup, then apply with `flask --app app db upgrade`.
+
+Prefer backward-compatible additive changes, backfill data explicitly, and
+remove old columns only in a separately reviewed later release. Never edit a
+revision that has already been applied to a shared database. The initial
+baseline refuses downgrade because that would drop the application's tables;
+restore a verified backup to roll back.

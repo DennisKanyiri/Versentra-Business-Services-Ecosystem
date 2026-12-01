@@ -1,0 +1,41 @@
+# Local secrets and environment files. Keep the safe template in Git.
+.env
+.env.*
+!.env.example
+
+# Python virtual environments and generated files.
+.venv/
+venv/
+env/
+Lib/
+Scripts/
+Include/
+pyvenv.cfg
+__pycache__/
+*.py[cod]
+*.pyo
+*.log
+
+# Local databases and runtime data.
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.db
+*.db-*
+instance/
+var/
+__file__/
+
+# Customer uploads and generated distribution artifacts.
+app/static/real_estate/uploads/
+app/downloads/*.apk
+
+# Local TLS material and provider credentials.
+certs/
+*.pem
+*.key
+
+# Local tooling state.
+.claude/
+.pytest_cache/
+.coverage

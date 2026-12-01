@@ -1,0 +1,269 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+            <i class="fa-solid fa-arrow-right-arrow-left"></i>
+        </div>
+
+        <div>
+
+            <h3>New Transaction</h3>
+
+            <p>
+                Record money, goods, services, or other business transactions.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Transaction Type</label>
+
+        <select id="transaction_type">
+
+            <option value="">
+                Select transaction type
+            </option>
+
+            <option>Income</option>
+
+            <option>Expense</option>
+
+            <option>Purchase</option>
+
+            <option>Sale</option>
+
+            <option>Payment</option>
+
+            <option>Transfer</option>
+
+            <option>Refund</option>
+
+            <option>Other</option>
+
+        </select>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Transaction Description</label>
+
+        <input
+            type="text"
+            placeholder="e.g. Purchase of 50 bags of cement">
+
+    </div>
+
+
+    <div class="form_row">
+
+        <div class="form_group">
+
+            <label>Quantity</label>
+
+            <input
+                type="number"
+                placeholder="e.g. 50">
+
+        </div>
+
+
+        <div class="form_group">
+
+            <label>Unit</label>
+
+            <input
+                type="text"
+                placeholder="e.g. bags">
+
+        </div>
+
+    </div>
+
+
+    <div class="form_row">
+
+        <div class="form_group">
+
+            <label>Unit Price (KES)</label>
+
+            <input
+                type="number"
+                placeholder="e.g. 850">
+
+        </div>
+
+
+        <div class="form_group">
+
+            <label>Total Amount (KES)</label>
+
+            <input
+                type="number"
+                placeholder="Automatically calculated"
+                readonly>
+
+        </div>
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Reference / Receipt Number</label>
+
+        <input
+            type="text"
+            placeholder="Optional reference">
+
+    </div>
+
+
+    <div class="form_group">
+
+        <label>Transaction Date</label>
+
+        <input type="date">
+
+    </div>
+
+
+    <button
+        class="creation_submit_btn"
+        onclick="saveCreation('transaction')">
+
+        <i class="fa-solid fa-check"></i>
+
+        Save Transaction
+
+    </button>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+.form_group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:7px;
+
+}
+
+.form_group label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+}
+
+.form_group input,
+.form_group select{
+
+    padding:12px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    outline:none;
+
+}
+
+.form_row{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:15px;
+
+}
+
+.creation_submit_btn{
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#101935;
+
+    color:white;
+
+    cursor:pointer;
+
+}
+
+.creation_submit_btn:hover{
+
+    background:#2563eb;
+
+}
+
+</style>

@@ -1,0 +1,755 @@
+<!--
+  UOMS — Property Management module
+  Injected into the existing dashboard shell by the dynamic page loader.
+  All behaviour lives in initializeRealEstate() (real_estate.js), called
+  after this markup is in the DOM. Styling lives in real_estate.css.
+
+  This module uses external CSS/JS files (per spec, unlike the People
+  module which used an internal <style> block) — the dashboard shell's
+  base template should already include:
+    <link rel="stylesheet" href="{{ url_for('static', filename='real_estate/real_estate.css') }}">
+    <script src="{{ url_for('static', filename='real_estate/real_estate.js') }}"></script>
+  once, alongside its other page-specific assets. If the shell loads
+  page assets dynamically per-route instead, add those two tags to
+  whatever manifest/config drives that for data-page="real-estate".
+-->
+
+<link rel="stylesheet" href="{{ url_for('real_estate.static', filename='real_estate.css', v='modal-center-2') }}">
+<section id="realEstatePage" data-org-id="{{ organization.id if organization else '' }}" data-org-name="{{ organization.name if organization else '' }}">
+
+  <!-- Breadcrumbs: rendered by JS as the user drills Property Management -> Property -->
+  <nav class="re-breadcrumbs" id="reBreadcrumbs" aria-label="Breadcrumb"></nav>
+
+  <!-- ======================= ORG-WIDE OVERVIEW VIEW ======================= -->
+  <div id="reOverviewView">
+    <div class="re-header">
+      <div>
+        <h1 class="re-title">Property Management</h1>
+        <p class="re-subtitle">Manage every estate, Building/Block and unit across your organization</p>
+      </div>
+      <div class="re-header-actions">
+        <button type="button" class="re-btn re-btn-primary" data-action="open-people" {% if not can_view_people %}hidden{% endif %}>
+          <i class="fa-solid fa-users" aria-hidden="true"></i>
+          Workers &amp; People
+        </button>
+        <button type="button" class="re-btn re-btn-primary" data-action="open-add-property" {% if not can_add_property %}hidden{% endif %}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add property
+        </button>
+      </div>
+    </div>
+
+    <div class="re-toolbar">
+      <div class="re-search">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="rePropertySearchInput" placeholder="Search properties by name or location…" aria-label="Search properties">
+      </div>
+      <select id="rePropertyStatusFilter" class="re-select" aria-label="Filter by status">
+        <option value="active">Active properties</option>
+        <option value="all">All properties</option>
+        <option value="archived">Archived only</option>
+      </select>
+    </div>
+
+    <div id="rePropertyLoadingState" class="re-state" hidden>
+      <div class="re-spinner"></div>
+      <p>Loading properties…</p>
+    </div>
+    <div id="rePropertyErrorState" class="re-state" hidden>
+      <p>Unable to load properties.</p>
+      <button type="button" class="re-btn re-btn-secondary" data-action="retry-properties">Try again</button>
+    </div>
+    <div id="rePropertyEmptyState" class="re-state" hidden>
+      <p>No properties found.</p>
+      <p class="re-muted">Try changing your search or add a new property.</p>
+    </div>
+
+    <div id="rePropertyGrid" class="re-property-grid"></div>
+  </div>
+
+  <!-- ========================= PROPERTY WORKSPACE VIEW ====================== -->
+  <div id="rePropertyView" hidden>
+    <div class="re-header">
+      <div>
+        <h1 class="re-title" id="rePropertyTitle">—</h1>
+        <p class="re-subtitle" id="rePropertySubtitle">—</p>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="re-btn re-btn-secondary" data-action="edit-property">Edit</button>
+        <button type="button" class="re-btn re-btn-secondary" data-action="property-policies"><i class="fa-solid fa-sliders"></i> Property Policies</button>
+        <button type="button" class="re-btn re-btn-primary" data-action="add-building">+ Block</button>
+        <button type="button" class="re-btn re-btn-primary" data-action="add-unit">+ Unit</button>
+      </div>
+    </div>
+
+
+    <div class="re-tabs" role="tablist" aria-label="Property sections">
+      <button class="re-tab active" data-tab="overview" role="tab" aria-selected="true">Overview</button>
+      <button class="re-tab" data-tab="buildings" role="tab" aria-selected="false">Blocks</button>
+      <button class="re-tab" data-tab="units" role="tab" aria-selected="false">Units</button>
+      <button class="re-tab" data-tab="tenants" role="tab" aria-selected="false">Tenants</button>
+      <button class="re-tab" data-tab="leases" role="tab" aria-selected="false">Leases</button>
+      <button class="re-tab" data-tab="maintenance" role="tab" aria-selected="false">Maintenance</button>
+      <button class="re-tab" data-tab="expenses" role="tab" aria-selected="false">Expenses</button>
+      <button class="re-tab" data-tab="utilities" role="tab" aria-selected="false">Utilities</button>
+    </div>
+
+    <div class="re-tab-panel active" data-panel="overview" id="rePanelOverview"></div>
+
+    <div class="re-tab-panel" data-panel="buildings" id="rePanelBuildings">
+      <div class="re-row-list" id="reBuildingsList"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="units" id="rePanelUnits">
+      <div class="re-toolbar">
+        <select id="reUnitBuildingFilter" class="re-select" aria-label="Filter units by building">
+          <option value="">All buildings</option>
+        </select>
+        <select id="reUnitStatusFilter" class="re-select" aria-label="Filter units by status">
+          <option value="all">All statuses</option>
+        </select>
+      </div>
+      <div class="re-units-grid" id="reUnitsGrid"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="tenants" id="rePanelTenants">
+      <p class="re-notice" style="margin-top:10px;">Want to register a tenant for a unit?: Open the <strong>Units</strong> tab, select a unit, and choose <strong>Assign Tenant</strong>.</p>
+      <div class="re-row-list" id="reTenantsList"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="leases" id="rePanelLeases">
+      <div class="re-toolbar">
+        <select id="reLeaseStatusFilter" class="re-select" aria-label="Filter leases">
+          <option value="active">Active leases</option>
+          <option value="archived">Archived leases</option>
+          <option value="all">All leases</option>
+        </select>
+      </div>
+      <div class="re-row-list" id="reLeasesList"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="maintenance" id="rePanelMaintenance">
+      <div class="re-toolbar">
+        <button type="button" class="re-btn re-btn-primary re-btn-sm" data-action="add-maintenance">+ Log maintenance</button>
+      </div>
+      <div class="re-row-list" id="reMaintenanceList"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="expenses" id="rePanelExpenses">
+      <div class="re-toolbar">
+        <button type="button" class="re-btn re-btn-primary re-btn-sm" data-action="add-expense">+ Add expense</button>
+      </div>
+      <p class="re-notice">Record property-wide rates and recurring bills here, 
+        including electricity, water and management fees. Open an expense to edit it or apply its 
+        full amount to all units, selected units, or all except selected units. Applied 
+        recurring expenses are added to each affected unit’s rent calculation.</p>
+      <div class="re-row-list" id="reExpensesList"></div>
+    </div>
+
+    <div class="re-tab-panel" data-panel="utilities" id="rePanelUtilities">
+      <div class="re-row-list" id="reUtilitiesList"></div>
+    </div>
+  </div>
+
+  <!-- ============================ UNIT DRAWER =========================== -->
+  <div id="reUnitDrawerOverlay" class="re-overlay" hidden></div>
+  <aside id="reUnitDrawer" class="re-drawer" hidden aria-hidden="true" role="dialog" aria-label="Unit details">
+    <div class="re-drawer-header">
+      <div>
+        <h2 id="reUnitDrawerTitle" class="re-drawer-name">—</h2>
+        <p id="reUnitDrawerSub" class="re-muted">—</p>
+      </div>
+      <button type="button" class="re-icon-btn" data-action="close-unit-drawer" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="re-drawer-actions">
+      <button type="button" class="re-btn re-btn-secondary" data-action="edit-unit">Edit unit</button>
+      <button type="button" class="re-btn re-btn-danger" data-action="delete-unit" hidden>Delete unit</button>
+      <button type="button" class="re-btn re-btn-primary" id="reAssignTenantBtn" data-action="open-assign-tenant" hidden>Assign tenant</button>
+      <button type="button" class="re-btn re-btn-danger" id="reTerminateLeaseBtn" data-action="terminate-lease" hidden>Terminate lease</button>
+    </div>
+    <div id="reUnitDrawerBody" class="re-drawer-body"></div>
+  </aside>
+
+  <!-- ======================= ADD / EDIT PROPERTY MODAL ==================== -->
+  <div id="rePropertyFormOverlay" class="re-overlay" hidden></div>
+  <div id="rePropertyFormModal" class="re-modal" hidden role="dialog" aria-label="Add or edit property" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="rePropertyFormTitle">Add property</h2>
+      <button type="button" class="re-icon-btn" data-action="close-property-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="rePropertyForm" class="re-modal-body">
+      <input type="hidden" id="rePropFormId" value="">
+      <fieldset class="re-fieldset">
+        <legend>Basics</legend>
+        <label class="re-field"><span>Property name *</span><input type="text" id="rePropFormName" required></label>
+        <div class="re-field-row">
+          <label class="re-field"><span>Property type *</span><select id="rePropFormType" required></select></label>
+          <div class="re-field"><span>Location / address *</span>
+            <input type="hidden" id="rePropFormAddress" required>
+            <button type="button" class="re-btn re-btn-secondary" id="rePropertyLocationButton" data-location-display="address" data-latitude-field="rePropFormLat" data-longitude-field="rePropFormLng" onclick="loadlocation(this)">
+              <i class="fa-solid fa-location-dot"></i>
+              <span class="location_text">Choose location on map</span>
+            </button>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="re-fieldset">
+        <legend>GPS location <span class="re-muted" style="text-transform:none;font-weight:400;">(used for mobile "nearby rentals")</span></legend>
+        <div class="re-field-row">
+          <label class="re-field"><span>Latitude</span><input type="number" step="any" id="rePropFormLat" readonly></label>
+          <label class="re-field"><span>Longitude</span><input type="number" step="any" id="rePropFormLng" readonly></label>
+        </div>
+        <p class="re-muted">Coordinates are filled automatically when you select a location.</p>
+      </fieldset>
+      <fieldset class="re-fieldset">
+        <legend>Optional</legend>
+        <label class="re-field"><span>Description</span><textarea id="rePropFormDescription" rows="2"></textarea></label>
+      </fieldset>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-property-form">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary" id="rePropFormSubmitBtn">Save property</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================ ADD BUILDING MODAL ======================= -->
+  <div id="reBuildingFormOverlay" class="re-overlay" hidden></div>
+  <div id="reBuildingFormModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Add building" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2>Add block and generate units</h2>
+      <button type="button" class="re-icon-btn" data-action="close-building-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="reBuildingForm" class="re-modal-body">
+      <p class="re-notice">Units will be generated with the same layout. You can edit each unit afterwards.</p>
+      <label class="re-field"><span>Block name *</span><input type="text" id="reBuildingFormName" required placeholder="e.g. Block C"></label>
+      <div class="re-field-row">
+        <label class="re-field"><span>Floors</span><input type="number" min="1" max="100" id="reBuildingFormFloors" value="1" required></label>
+        <label class="re-field"><span>Units per floor</span><input type="number" min="1" max="50" id="reBuildingFormUnitsPerFloor" value="4" required></label>
+      </div>
+      <div class="re-field-row">
+        <label class="re-field"><span>Unit type</span><select id="reBuildingFormType" required></select></label>
+        <label class="re-field"><span>Monthly rent (KES)</span><input type="number" min="0" id="reBuildingFormRent"></label>
+      </div>
+      <label class="re-field"><span>Unit number prefix</span><input type="text" maxlength="3" id="reBuildingFormPrefix" placeholder="Auto from block name"></label>
+      <label class="re-field"><span>Unit photos (applied to generated units)</span><input type="file" id="reBuildingFormImages" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-building-form">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary">Create block &amp; units</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================ ADD UNITS MODAL =========================== -->
+  <div id="reUnitFormOverlay" class="re-overlay" hidden></div>
+  <div id="reUnitFormModal" class="re-modal" hidden role="dialog" aria-label="Add units" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="reUnitFormTitle">Add units</h2>
+      <button type="button" class="re-icon-btn" data-action="close-unit-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="re-modal-body">
+      <fieldset class="re-fieldset" id="reManualUnitFields" hidden>
+        <legend>Unit details</legend>
+        <p class="re-notice">Property-wide bills and service rates are managed in the Expenses tab, not on individual units.</p>
+        <div class="re-field-row">
+          <label class="re-field"><span>Unit number *</span><input type="text" id="reManualUnitNumber"></label>
+          <label class="re-field"><span>Floor</span><input type="number" min="1" id="reManualUnitFloor" value="1"></label>
+        </div>
+        <div class="re-field-row">
+          <label class="re-field"><span>Unit type *</span><select id="reManualUnitType"></select></label>
+          <label class="re-field"><span>Monthly rent (KES)</span><input type="number" min="0" id="reManualUnitRent"></label>
+        </div>
+        <div class="re-field-row">
+          <label class="re-field"><span>Bedrooms</span><input type="number" min="0" id="reManualUnitBedrooms"></label>
+          <label class="re-field"><span>Bathrooms</span><input type="number" min="0" id="reManualUnitBathrooms" value="1"></label>
+        </div>
+        <label class="re-field"><span>Unit photos</span><input type="file" id="reManualUnitImages" accept="image/jpeg,image/png,image/webp" multiple></label>
+      </fieldset>
+
+      <fieldset class="re-fieldset" id="reUnitBuildingFields">
+        <legend>Target building</legend>
+        <select id="reUnitFormBuilding" class="re-select" style="width:100%;"></select>
+        <p class="re-notice" style="margin-top:10px;">Property-wide bills and service rates are managed in the Expenses tab, not on individual units.</p>
+      </fieldset>
+
+      <fieldset class="re-fieldset" id="reUnitGenerationFields">
+        <legend>Generate unit numbers</legend>
+        <div class="re-field-row">
+          <label class="re-field"><span>Floors</span><input type="number" min="1" id="reGenFloors" value="1"></label>
+          <label class="re-field"><span>Units per floor</span><input type="number" min="1" id="reGenPerFloor" value="4"></label>
+          <label class="re-field"><span>Prefix</span><input type="text" id="reGenPrefix" maxlength="3" placeholder="e.g. A"></label>
+        </div>
+        <button type="button" class="re-btn re-btn-secondary re-btn-sm" data-action="generate-unit-numbers">Generate unit numbers</button>
+        <div id="reSuggestedNumbers" class="re-suggested-numbers"></div>
+        <p class="re-muted" style="margin-top:6px;">Generated numbers are editable above before saving — override anything that doesn't match your numbering convention.</p>
+      </fieldset>
+
+      <fieldset class="re-fieldset" id="reGeneratedUnitDetails">
+        <legend>Details applied to all generated units</legend>
+        <div class="re-field-row">
+          <label class="re-field"><span>Unit type *</span><select id="reUnitFormType"></select></label>
+          <label class="re-field"><span>Monthly rent (KES)</span><input type="number" min="0" id="reUnitFormRent" placeholder="Auto-suggested by type"></label>
+        </div>
+      </fieldset>
+      <label class="re-field"><span>Description</span><textarea id="reUnitDescription" rows="2"></textarea></label>
+      <label class="re-field" id="reGeneratedUnitImageField"><span>Unit photos (shared by generated units)</span><input type="file" id="reGeneratedUnitImages" accept="image/jpeg,image/png,image/webp" multiple></label>
+    </div>
+    <div class="re-modal-footer">
+      <button type="button" class="re-btn re-btn-secondary" data-action="close-unit-form">Cancel</button>
+      <button type="button" class="re-btn re-btn-primary" data-action="save-units">Save units</button>
+      <button type="button" class="re-btn re-btn-primary" data-action="save-manual-unit" hidden>Save unit</button>
+    </div>
+  </div>
+
+  <!-- ======================= ASSIGN TENANT / LEASE MODAL =================== -->
+  <div id="reLeaseFormOverlay" class="re-overlay" hidden></div>
+  <div id="reLeaseFormModal" class="re-modal" hidden role="dialog" aria-label="Assign tenant" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2>Assign tenant &amp; create lease</h2>
+      <button type="button" class="re-icon-btn" data-action="close-lease-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="reLeaseForm" class="re-modal-body">
+      <fieldset class="re-fieldset">
+        <legend>Tenant</legend>
+        <div class="re-field-row">
+          <label class="re-field"><span>Full name *</span><input type="text" id="reLeaseTenantName" required></label>
+          <label class="re-field"><span>Phone *</span><input type="tel" id="reLeaseTenantPhone" required></label>
+        </div>
+        <label class="re-field"><span>Email</span><input type="email" id="reLeaseTenantEmail"></label>
+      </fieldset>
+      <fieldset class="re-fieldset">
+        <legend>Lease terms</legend>
+        <div class="re-field-row">
+          <label class="re-field"><span>Start date *</span><input type="date" id="reLeaseStartDate" required></label>
+          <label class="re-field"><span>Monthly rent (KES) *</span><input type="number" min="0" id="reLeaseRent" required></label>
+          <label class="re-field"><span>Number of occupants</span><input type="number" id="reLeaseOccupantCount" min="1" max="100" value="1"></label>
+        </div>
+        <p class="re-notice re-policy-summary" id="reLeasePolicyPreview"></p>
+      </fieldset>
+      <fieldset class="re-fieldset" id="reLeaseMoveInPaymentFields" hidden>
+        <legend>Record move-in payment</legend>
+        <p class="re-muted">This property requires the move-in amount to be recorded before occupation. Enter the amount already received.</p>
+        <div class="re-field-row">
+          <label class="re-field"><span>Amount received (KES) *</span><input type="number" id="reLeaseMoveInAmount" min="0.01" step="0.01"></label>
+          <label class="re-field"><span>Payment method *</span><select id="reLeaseMoveInMethod"></select></label>
+          <label class="re-field"><span>Date received *</span><input type="date" id="reLeaseMoveInDate"></label>
+        </div>
+        <label class="re-field"><span>Payment reference</span><input type="text" id="reLeaseMoveInReference"></label>
+      </fieldset>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-lease-form">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary">Create lease</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ======================= PROPERTY POLICIES =========================== -->
+  <div id="rePoliciesOverlay" class="re-overlay re-policies-overlay" hidden></div>
+  <div id="rePoliciesModal" class="re-modal re-policies-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rePoliciesTitle" aria-hidden="true">
+    <div class="re-modal-header">
+      <div>
+        <h2 id="rePoliciesTitle">Property policies</h2>
+      <p class="re-muted" style="margin:5px 0 0;">Set the payment and tenancy terms customers will agree to. Existing leases keep their saved terms unless you choose to update them.</p>
+      </div>
+      <button type="button" class="re-icon-btn" data-action="close-property-policies" aria-label="Close policies">×</button>
+    </div>
+    <form id="rePoliciesForm" class="re-modal-body">
+      <p class="re-notice" id="rePoliciesRequiredNotice" hidden>Set these rules before assigning a tenant. You can update them later from Property Policies.</p>
+
+      <section class="re-policy-section">
+        <h3>Move-in charges</h3>
+        <div class="re-field-row">
+          <label class="re-field"><span>First-month rent</span>
+            <select id="rePolicyFirstMonthMode">
+              <option value="prorated_30_day">Prorate: monthly rent / 30 x remaining days</option>
+              <option value="full_month">Charge the full monthly rent</option>
+              <option value="fixed_amount">Charge a fixed amount</option>
+              <option value="no_rent">No rent for the first month</option>
+            </select>
+          </label>
+          <label class="re-field" id="rePolicyFirstMonthFixedWrap" hidden><span>Fixed first-month amount (KES)</span><input id="rePolicyFirstMonthFixed" type="number" min="0" step="0.01" value="0"></label>
+        </div>
+        <div class="re-field-row">
+          <label class="re-field"><span>Security deposit</span>
+            <select id="rePolicyDepositMode" required>
+              <option value="none">No deposit</option>
+              <option value="one_month_rent">One month of rent</option>
+              <option value="percentage">A percentage of monthly rent</option>
+              <option value="fixed_amount">A fixed amount</option>
+            </select>
+          </label>
+          <label class="re-field" id="rePolicyDepositFixedWrap" hidden><span>Fixed deposit (KES)</span><input id="rePolicyDepositFixed" type="number" min="0" step="0.01" value="0"></label>
+          <label class="re-field" id="rePolicyDepositPercentageWrap" hidden><span>Monthly rent percentage</span><input id="rePolicyDepositPercentage" type="number" min="0.01" max="100" step="0.01" value="100"></label>
+        </div>
+        <p class="re-muted" id="rePolicyDepositLegacyNotice" hidden>This property has a saved rent-multiple deposit rule, which is no longer available for new policies. Choose a replacement deposit rule to continue.</p>
+        <p class="re-muted">The first-month rent rule counts the lease start date. The security deposit is charged separately.</p>
+      </section>
+
+      <section class="re-policy-section">
+        <h3>Move-in deadlines and deposit terms</h3>
+        <p class="re-muted">The deposit is separate from first-month rent. For example, one month of rent deposit is added to the move-in rent calculated above.</p>
+        <fieldset id="rePolicyDepositTerms" class="re-policy-fieldset">
+          <legend class="re-policy-fieldset-legend">Deposit terms</legend>
+          <p class="re-muted" id="rePolicyDepositDisabledNotice" hidden>Deposit deadlines, refunds and deductions are unavailable while this property has no security deposit.</p>
+          <div class="re-field-row">
+            <label class="re-field"><span>Deposit payment deadline</span><select id="rePolicyDepositTiming"><option value="before_occupation">Before occupation</option><option value="within_days">Within days after lease start</option></select></label>
+            <label class="re-field" id="rePolicyDepositDeadlineWrap" hidden><span>Days after lease start</span><input id="rePolicyDepositDeadline" type="number" min="1" max="3650" value="7"></label>
+            <label class="re-field"><span>Deposit refund within (days)</span><input id="rePolicyDepositRefundDays" type="number" min="0" max="3650" value="14"></label>
+          </div>
+          <div class="re-policy-check-list" data-policy-list="deposit_deductions">
+            <span class="re-muted">Allowed deposit deductions</span>
+            <label><input type="checkbox" data-policy-option="unpaid_rent"><span>Unpaid rent</span></label>
+            <label><input type="checkbox" data-policy-option="damage_beyond_wear"><span>Damage beyond normal wear</span></label>
+            <label><input type="checkbox" data-policy-option="unpaid_utilities"><span>Unpaid utilities</span></label>
+            <label><input type="checkbox" data-policy-option="cleaning"><span>Cleaning required at move-out</span></label>
+          </div>
+        </fieldset>
+        <div class="re-field-row">
+          <label class="re-field"><span>First rent payment deadline</span><select id="rePolicyFirstRentTiming"><option value="before_occupation">Before occupation</option><option value="within_days">Within days after lease start</option></select></label>
+          <label class="re-field" id="rePolicyFirstRentDeadlineWrap" hidden><span>Days after lease start</span><input id="rePolicyFirstRentDeadline" type="number" min="1" max="3650" value="7"></label>
+          <label class="re-policy-check"><input id="rePolicyRequireMoveInPayment" type="checkbox"><span>Require full move-in amount to be recorded before occupation</span></label>
+        </div>
+      </section>
+
+      <section class="re-policy-section">
+        <h3>Rent schedule and late payment</h3>
+        <p class="re-muted">Rent is due on the selected date for each billing period. A late fee is assessed once per period when a late payment is recorded.</p>
+        <div class="re-field-row">
+          <label class="re-field"><span>Rent frequency</span><select id="rePolicyFrequency"><option value="Monthly">Monthly</option></select></label>
+          <label class="re-field" id="rePolicyDueDayWrap"><span id="rePolicyDueDayLabel">Due day of month</span><input id="rePolicyDueDay" type="number" min="1" max="31" value="5"></label>
+          <label class="re-field" id="rePolicyDueMonthWrap" hidden><span>Annual due month</span><select id="rePolicyDueMonth"><option value="1">January</option><option value="2">February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select></label>
+          <label class="re-field" id="rePolicyDueWeekdayWrap"><span>Weekly due day</span><select id="rePolicyDueWeekday"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option><option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+          <label class="re-field"><span>Grace period (days)</span><input id="rePolicyGraceDays" type="number" min="0" max="3650" value="5"></label>
+        </div>
+        <p class="re-muted" id="rePolicyDueHelp">Rent is due monthly on the selected day.</p>
+        <div class="re-field-row">
+          <label class="re-field"><span>Normal rent billing starts</span><select id="rePolicyNormalRentStart"><option value="next_period">Next full billing period</option><option value="lease_start">From lease start</option></select></label>
+        </div>
+        <label class="re-policy-check"><input id="rePolicyLateEnabled" type="checkbox"><span>Apply a late-payment penalty after the grace period</span></label>
+        <div class="re-field-row">
+          <label class="re-field"><span>Penalty method</span><select id="rePolicyLateMode"><option value="fixed">Fixed amount</option><option value="percentage">Percentage of period rent</option></select></label>
+          <label class="re-field"><span>Penalty amount / percentage</span><input id="rePolicyLateValue" type="number" min="0" step="0.01" value="0"></label>
+          <label class="re-field"><span>Maximum penalty (0 = no cap)</span><input id="rePolicyLateMaximum" type="number" min="0" step="0.01" value="0"></label>
+        </div>
+        <p class="re-muted">When a penalty applies, staff can include it or waive it while recording payment.</p>
+      </section>
+
+      <section class="re-policy-section">
+        <h3>Payment handling</h3>
+        <div class="re-field-row">
+          <label class="re-policy-check"><input id="rePolicyPartialPayments" type="checkbox" checked><span>Allow partial payments</span></label>
+          <label class="re-policy-check"><input id="rePolicyOverpayments" type="checkbox" checked><span>Allow overpayments</span></label>
+          <label class="re-field"><span>Overpayment treatment</span><select id="rePolicyOverpaymentAction"><option value="carry">Carry credit forward</option><option value="refund">Record as refund due</option></select></label>
+        </div>
+        <p class="re-muted">These rules apply when staff record payments. Mobile M-PESA STK Push validation and settlement should apply these same partial-payment and overpayment limits when that flow is completed.</p>
+      </section>
+
+      <section class="re-policy-section">
+        <h3>Occupancy, use and arrears</h3>
+        <div class="re-field-row">
+          <label class="re-field"><span>Termination notice (days)</span><input id="rePolicyTerminationNotice" type="number" min="0" max="3650" value="30"></label>
+          <label class="re-policy-check"><input id="rePolicyRenewalAllowed" type="checkbox" checked><span>Allow lease renewal</span></label>
+          <label class="re-field"><span>Vacating notice (days)</span><input id="rePolicyVacatingNotice" type="number" min="0" max="3650" value="30"></label>
+        </div>
+        <div class="re-field-row">
+          <label class="re-field"><span>Maximum occupants (blank = not specified)</span><input id="rePolicyMaxOccupants" type="number" min="1" max="100"></label>
+          <label class="re-policy-check"><input id="rePolicySubletting" type="checkbox"><span>Allow subletting</span></label>
+          <label class="re-field"><span>Permitted property use</span><select id="rePolicyPropertyUse"><option value="as_agreed">As agreed in the lease</option><option value="residential">Residential</option><option value="commercial">Commercial</option></select></label>
+        </div>
+        <label class="re-field"><span>Additional use restrictions</span><textarea id="rePolicyUseRestrictions" rows="2" maxlength="1000" placeholder="Only include rules that apply to this property."></textarea></label>
+        <div class="re-field-row">
+          <label class="re-field"><span>Arrears follow-up starts after (days)</span><input id="rePolicyArrearsDays" type="number" min="0" max="3650" value="30"></label>
+          <label class="re-field"><span>Follow-up procedure</span><select id="rePolicyArrearsFollowUp"><option value="reminder">Payment reminder</option><option value="reminder_and_contact">Reminder and direct contact</option><option value="formal_notice">Formal notice</option></select></label>
+        </div>
+        <p class="re-muted">The arrears rule sets the first follow-up point. Formal action must follow the lease and applicable law.</p>
+      </section>
+
+      <section class="re-policy-section">
+        <h3>Automated payment</h3>
+        <div class="re-policy-radio-row" role="group" aria-label="M-PESA STK Push configuration">
+          <span>M-PESA STK Push</span>
+          <label><input type="radio" name="rePolicyStkEnabled" value="false" checked> Off</label>
+          <label><input type="radio" name="rePolicyStkEnabled" value="true"> On</label>
+          <button type="button" class="re-btn re-btn-secondary re-btn-sm" data-action="configure-stk-message">Configure Daraja</button>
+        </div>
+        <p class="re-muted" id="rePolicyStkStatus">Set up this property's Daraja account to accept M-PESA prompts. Keys are encrypted before they are stored.</p>
+      </section>
+
+      <section class="re-policy-section">
+        <div class="re-policy-section-heading">
+          <div><h3>Manual payment in the mobile app</h3><p class="re-muted">Customers see enabled methods and instructions, then pay outside the app.</p></div>
+          <label class="re-policy-switch"><input id="rePolicyShowInApp" type="checkbox" checked> Show to customers</label>
+        </div>
+        <div class="re-policy-methods">
+          <details class="re-policy-payment-group" open>
+            <summary>M-PESA services</summary>
+          <article class="re-policy-method" data-policy-method="mpesa_paybill">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="mpesa_paybill"><span><strong>M-PESA Paybill</strong><small>Manual · customer enters a business number and account</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <div class="re-field-row"><label class="re-field"><span>Paybill number *</span><input data-method-field="paybill" type="text" inputmode="numeric"></label><label class="re-field"><span>Account number *</span><input data-method-field="account_number" type="text"></label></div>
+              <label class="re-field"><span>Instructions for the customer</span><textarea data-method-field="instructions" rows="2" placeholder="For example: use your unit number as the account reference."></textarea></label>
+            </div>
+          </article>
+          <article class="re-policy-method" data-policy-method="mpesa_till">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="mpesa_till"><span><strong>M-PESA Till</strong><small>Manual · customer pays to a Buy Goods till</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <label class="re-field"><span>Till number *</span><input data-method-field="till_number" type="text" inputmode="numeric"></label>
+              <label class="re-field"><span>Instructions for the customer</span><textarea data-method-field="instructions" rows="2"></textarea></label>
+            </div>
+          </article>
+          <article class="re-policy-method" data-policy-method="mpesa_pochi">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="mpesa_pochi"><span><strong>Pochi la Biashara</strong><small>Customer sends payment to a business wallet</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <label class="re-field"><span>Business phone number *</span><input data-method-field="phone_number" type="tel"></label>
+              <label class="re-field"><span>Instructions for the customer</span><textarea data-method-field="instructions" rows="2"></textarea></label>
+            </div>
+          </article>
+          <article class="re-policy-method" data-policy-method="mpesa_send_money">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="mpesa_send_money"><span><strong>M-PESA Send Money</strong><small>Customer sends to the configured recipient</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <div class="re-field-row"><label class="re-field"><span>Recipient phone number *</span><input data-method-field="phone_number" type="tel"></label><label class="re-field"><span>Recipient name *</span><input data-method-field="recipient_name" type="text"></label></div>
+              <label class="re-field"><span>Instructions for the customer</span><textarea data-method-field="instructions" rows="2"></textarea></label>
+            </div>
+          </article>
+          </details>
+          <article class="re-policy-method" data-policy-method="bank_transfer">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="bank_transfer"><span><strong>Bank transfer</strong><small>Manual · customer transfers to the configured account</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <div class="re-field-row"><label class="re-field"><span>Bank name *</span><input data-method-field="bank_name" type="text"></label><label class="re-field"><span>Account name *</span><input data-method-field="account_name" type="text"></label></div>
+              <div class="re-field-row"><label class="re-field"><span>Account number *</span><input data-method-field="account_number" type="text"></label><label class="re-field"><span>Branch</span><input data-method-field="branch" type="text"></label></div>
+              <label class="re-field"><span>Instructions for the customer</span><textarea data-method-field="instructions" rows="2"></textarea></label>
+            </div>
+          </article>
+          <article class="re-policy-method" data-policy-method="cash_other">
+            <label class="re-policy-method-choice"><input type="checkbox" data-method-toggle="cash_other"><span><strong>Cash or other</strong><small>Manual · provide a payment name and clear instructions</small></span></label>
+            <div class="re-policy-method-fields" hidden>
+              <div class="re-field-row"><label class="re-field"><span>Method name *</span><input data-method-field="method_name" type="text" placeholder="Cash office, cheque, etc."></label><label class="re-field"><span>Contact phone</span><input data-method-field="phone_number" type="tel"></label></div>
+              <label class="re-field"><span>Instructions *</span><textarea data-method-field="instructions" rows="2" placeholder="Where and how should the customer pay?"></textarea></label>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-property-policies">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary" id="reSavePoliciesButton">Save property policies</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="reStkConfigOverlay" class="re-overlay re-stk-config-overlay" hidden></div>
+  <div id="reStkConfigModal" class="re-modal re-modal-sm re-stk-config-modal" hidden role="dialog" aria-modal="true" aria-labelledby="reStkConfigTitle" aria-hidden="true">
+    <div class="re-modal-header"><h2 id="reStkConfigTitle">M-PESA Daraja setup</h2><button type="button" class="re-icon-btn" data-action="close-stk-config" aria-label="Close">×</button></div>
+    <div class="re-modal-body">
+      <div class="re-field-row">
+        <label class="re-field"><span>Daraja environment</span><select id="rePolicyStkEnvironment"><option value="sandbox">Sandbox</option><option value="production">Production</option></select></label>
+        <label class="re-field"><span>Transaction type</span><select id="rePolicyStkTransactionType"><option value="paybill">M-PESA PayBill</option><option value="till">M-PESA Till</option></select></label>
+      </div>
+      <label class="re-field"><span>Business shortcode</span><input id="rePolicyStkShortcode" inputmode="numeric" maxlength="10" autocomplete="off"></label>
+      <label class="re-field"><span>Consumer key</span><input id="rePolicyStkConsumerKey" type="password" autocomplete="new-password" placeholder="Enter key; leave blank to keep the saved key"></label>
+      <label class="re-field"><span>Consumer secret</span><input id="rePolicyStkConsumerSecret" type="password" autocomplete="new-password" placeholder="Enter secret; leave blank to keep the saved secret"></label>
+      <label class="re-field"><span>Passkey</span><input id="rePolicyStkPasskey" type="password" autocomplete="new-password" placeholder="Enter passkey; leave blank to keep the saved passkey"></label>
+      <label class="re-field"><span>Customer message</span><textarea id="rePolicyStkMessage" rows="4" maxlength="500"></textarea></label>
+      <p class="re-muted">Available placeholders: <code>{tenant_name}</code>, <code>{amount}</code>, <code>{property_name}</code>, <code>{unit_number}</code>.</p>
+      <p class="re-muted">Each property uses its own Daraja account. API secrets are not returned to the browser. Set the shared callback URL and encryption key in the server environment.</p>
+      <div class="re-modal-footer"><button type="button" class="re-btn re-btn-secondary" data-action="close-stk-config">Cancel</button><button type="button" class="re-btn re-btn-primary" data-action="save-stk-config">Done</button></div>
+    </div>
+  </div>
+
+  <!-- ============================ MAINTENANCE MODAL ========================= -->
+  <div id="reMaintenanceFormOverlay" class="re-overlay" hidden></div>
+  <div id="reMaintenanceFormModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Log maintenance" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2>Log maintenance</h2>
+      <button type="button" class="re-icon-btn" data-action="close-maintenance-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="reMaintenanceForm" class="re-modal-body">
+      <label class="re-field"><span>Unit *</span><select id="reMaintenanceUnit" required></select></label>
+      <label class="re-field"><span>Issue *</span><input type="text" id="reMaintenanceIssue" required placeholder="e.g. Leaking tap"></label>
+      <label class="re-field"><span>Priority</span><select id="reMaintenancePriority"></select></label>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-maintenance-form">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary">Log request</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================== EXPENSE MODAL =========================== -->
+  <div id="reExpenseFormOverlay" class="re-overlay" hidden></div>
+  <div id="reExpenseFormModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Add expense" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="reExpenseFormTitle">Add expense</h2>
+      <button type="button" class="re-icon-btn" data-action="close-expense-form" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="reExpenseForm" class="re-modal-body">
+      <input type="hidden" id="reExpenseFormId" value="">
+      <div class="re-field-row">
+        <label class="re-field"><span>Category *</span><select id="reExpenseCategory" required></select></label>
+        <label class="re-field"><span>Expense worth (KES) *</span><input type="number" min="0" step="0.01" id="reExpenseAmount" required></label>
+      </div>
+      <label class="re-field"><span>How should this cost be billed to active leases?</span>
+        <select id="reExpenseAllocationBasis">
+          <option value="split">Divide the total cost across affected leases</option>
+          <option value="per_lease">Charge a set amount to each affected lease</option>
+        </select>
+      </label>
+      <div id="reExpenseLeaseChargeWrap" hidden>
+        <label class="re-field"><span>Amount charged to each lease (KES)</span><input type="number" min="0" step="0.01" id="reExpenseLeaseChargeAmount"></label>
+        <p class="re-muted">This is separate from the actual expense worth. Any collected amount above the recorded cost is income.</p>
+      </div>
+      <label class="re-field"><span>Supplier</span><input type="text" id="reExpenseSupplier"></label>
+      <label class="re-field"><span>Frequency</span>
+        <select id="reExpenseFrequency">
+          <option value="One-time">One-time</option>
+          <option value="Weekly">Weekly</option>
+          <option value="Monthly">Monthly</option>
+          <option value="Quarterly">Quarterly</option>
+          <option value="Annually">Annually</option>
+        </select>
+      </label>
+      <label class="re-field"><span>Notes</span><textarea id="reExpenseNotes" rows="2"></textarea></label>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-expense-form">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary" id="reExpenseSubmit">Save expense</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="reExpenseDetailsOverlay" class="re-overlay" hidden></div>
+  <div id="reExpenseDetailsModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Expense details" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="reExpenseDetailsTitle">Expense details</h2>
+      <button type="button" class="re-icon-btn" data-action="close-expense-details" aria-label="Close">×</button>
+    </div>
+    <div class="re-modal-body">
+      <div id="reExpenseDetailsBody"></div>
+      <fieldset class="re-fieldset">
+        <legend>Choose which units are affected</legend>
+        <label class="re-field"><span>Units to include</span>
+          <select id="reExpenseAllocationMode">
+            <option value="none">Do not apply to units</option>
+            <option value="all">All units</option>
+            <option value="include">Only selected units</option>
+            <option value="exclude">All units except selected</option>
+          </select>
+        </label>
+        <p class="re-muted" id="reExpenseAllocationHelp">Choose which units are affected. Lease charges follow the sharing method configured for this expense.</p>
+        <div id="reExpenseUnitSelection" class="re-expense-unit-selection"></div>
+      </fieldset>
+    </div>
+    <div class="re-modal-footer">
+      <button type="button" class="re-btn re-btn-secondary" data-action="close-expense-details">Close</button>
+      <button type="button" class="re-btn re-btn-secondary" data-action="edit-expense">Edit expense</button>
+      <button type="button" class="re-btn re-btn-primary" data-action="save-expense-allocation">Apply to units</button>
+    </div>
+  </div>
+
+  <div id="reLeaseDetailsOverlay" class="re-overlay" hidden></div>
+  <div id="reLeaseDetailsModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Lease details" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="reLeaseDetailsTitle">Lease details</h2>
+      <button type="button" class="re-icon-btn" data-action="close-lease-details" aria-label="Close">×</button>
+    </div>
+    <div class="re-modal-body" id="reLeaseDetailsBody"></div>
+    <div class="re-modal-footer">
+      <button type="button" class="re-btn re-btn-secondary" data-action="close-lease-details">Close</button>
+      <button type="button" class="re-btn re-btn-secondary" data-action="record-lease-payment">Record payment</button>
+      <button type="button" class="re-btn re-btn-primary" data-action="renew-lease">Renew lease</button>
+      <button type="button" class="re-btn re-btn-danger" data-action="terminate-selected-lease">Terminate lease</button>
+    </div>
+  </div>
+
+  <div id="reLeasePaymentOverlay" class="re-overlay" hidden></div>
+  <div id="reLeasePaymentModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Record rent payment" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2>Record payment</h2>
+      <button type="button" class="re-icon-btn" data-action="close-lease-payment" aria-label="Close">×</button>
+    </div>
+    <form id="reLeasePaymentForm" class="re-modal-body">
+      <p class="re-notice" id="reLeasePaymentDueNotice"></p>
+      <label class="re-policy-check" id="reLeaseWaiveLateFeeWrap" hidden><input id="reLeasePaymentWaiveLateFee" type="checkbox"><span>Ignore (waive) the late-payment penalty for this rent period</span></label>
+      <div class="re-field-row">
+        <label class="re-field"><span>Payment applies to</span><select id="reLeasePaymentType"><option value="rent">Rent</option><option value="deposit">Security deposit</option></select></label>
+        <label class="re-field" id="reLeasePaymentPeriodField"><span>Rent period *</span><select id="reLeasePaymentPeriod" required></select></label>
+        <label class="re-field"><span>Amount received (KES) *</span><input id="reLeasePaymentAmount" type="number" min="0.01" step="0.01" required></label>
+      </div>
+      <div class="re-field-row">
+        <label class="re-field"><span>Payment method *</span><select id="reLeasePaymentMethod" required></select></label>
+        <label class="re-field"><span>Date received *</span><input id="reLeasePaymentDate" type="date" required></label>
+      </div>
+      <label class="re-field"><span>Reference</span><input id="reLeasePaymentReference" type="text"></label>
+      <label class="re-field"><span>If payment is more than the balance</span>
+        <select id="reLeasePaymentSurplus">
+          <option value="carry">Carry the extra forward to the next rent period/term</option>
+          <option value="refund">Record the extra as a refund due</option>
+        </select>
+      </label>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-lease-payment">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary">Save payment</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="reLeaseRenewOverlay" class="re-overlay" hidden></div>
+  <div id="reLeaseRenewModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Renew lease" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2>Renew lease</h2>
+      <button type="button" class="re-icon-btn" data-action="close-lease-renew" aria-label="Close">×</button>
+    </div>
+    <form id="reLeaseRenewForm" class="re-modal-body">
+      <p class="re-muted" id="reLeaseRenewCreditNotice"></p>
+      <div class="re-field-row">
+        <label class="re-field"><span>New start date *</span><input id="reLeaseRenewStart" type="date" required></label>
+        <label class="re-field"><span>New end date</span><input id="reLeaseRenewEnd" type="date"></label>
+      </div>
+      <div class="re-field-row">
+        <label class="re-field"><span>Rent per period (KES) *</span><input id="reLeaseRenewRent" type="number" min="0" step="0.01" required></label>
+        <label class="re-field"><span>Payment frequency</span><select id="reLeaseRenewFrequency"></select></label>
+        <label class="re-field"><span>Rent adjustment notice date</span><input id="reLeaseRenewNoticeDate" type="date"></label>
+      </div>
+      <div class="re-modal-footer">
+        <button type="button" class="re-btn re-btn-secondary" data-action="close-lease-renew">Cancel</button>
+        <button type="submit" class="re-btn re-btn-primary">Renew lease</button>
+      </div>
+    </form>
+  </div>
+
+  <input type="file" id="rePropertyImageInput" accept="image/jpeg,image/png,image/webp" multiple hidden>
+
+  <div id="reTenantDetailsOverlay" class="re-overlay" hidden></div>
+  <div id="reTenantDetailsModal" class="re-modal re-modal-sm" hidden role="dialog" aria-label="Tenant details" aria-hidden="true">
+    <div class="re-modal-header">
+      <h2 id="reTenantDetailsTitle">Tenant details</h2>
+      <button type="button" class="re-icon-btn" data-action="close-tenant-details" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="18" x2="6" y2="6"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="re-modal-body">
+      <div id="reTenantDetailsBody"></div>
+      <label class="re-field"><span>Message</span><textarea id="reTenantInviteMessage" rows="4"></textarea></label>
+      <p class="re-muted" id="reTenantAccountNotice"></p>
+    </div>
+    <div class="re-modal-footer">
+      <button type="button" class="re-btn re-btn-secondary" data-action="close-tenant-details">Close</button>
+      <button type="button" class="re-btn re-btn-secondary" data-action="send-tenant-message">Send message</button>
+      <button type="button" class="re-btn re-btn-primary" data-action="share-tenant-invite">Share invitation code</button>
+    </div>
+  </div>
+
+  <div id="reToast" class="re-toast" hidden></div>
+
+</section>

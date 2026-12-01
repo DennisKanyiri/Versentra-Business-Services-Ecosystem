@@ -1,0 +1,883 @@
+<section id="peoplePage" class="people-page">
+
+    <!-- =========================================================
+         PAGE HEADER
+         ========================================================= -->
+    <header class="people-header">
+
+        <div class="people-header-main">
+
+            <div class="people-title-icon" aria-hidden="true">
+                <i class="fa-solid fa-users"></i>
+            </div>
+
+            <div>
+                <span class="people-eyebrow">Organization</span>
+
+                <h1 class="people-title">
+                    People
+                </h1>
+
+                <p class="people-subtitle">
+                    Manage everyone connected to your organization,
+                    from staff and users to customers and suppliers.
+                </p>
+            </div>
+
+        </div>
+
+    </header>
+
+
+    <!-- =========================================================
+         PEOPLE CATEGORY GRID
+         ========================================================= -->
+    <main class="people-content">
+        <div class="people-grid">
+            <!-- =====================================================
+                 USERS
+                 ===================================================== -->
+            <button
+                type="button"
+                class="people-card people-card-users"
+                data-people-url="{{ url_for('people.users') }}"
+                data-page="users"
+                aria-label="Open Users"
+            >
+
+                <div class="people-card-top">
+                    <div class="people-card-icon">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+
+                    <span class="people-card-arrow" aria-hidden="true">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </span>
+
+                </div>
+
+                <div class="people-card-body">
+
+                    <h2>Users</h2>
+
+                    <p>
+                        People with UOMS accounts who can sign in and
+                        access authorized areas of the system.
+                    </p>
+
+                </div>
+
+                <div class="people-card-footer">
+
+                    <span>
+                        Manage accounts
+                    </span>
+
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+
+                </div>
+
+            </button>
+
+
+            <!-- =====================================================
+                 EMPLOYEES
+                 ===================================================== -->
+            <button
+                type="button"
+                class="people-card people-card-employees"
+                data-people-url="{{ url_for('people.employees') }}"
+                data-page="employees"
+                aria-label="Open Employees"
+            >
+
+                <div class="people-card-top">
+
+                    <div class="people-card-icon">
+                        <i class="fa-solid fa-user-tie"></i>
+                    </div>
+
+                    <span class="people-card-arrow" aria-hidden="true">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </span>
+
+                </div>
+
+                <div class="people-card-body">
+
+                    <h2>Employees</h2>
+
+                    <p>
+                        Staff members and workers, whether or not they
+                        have a UOMS account.
+                    </p>
+
+                </div>
+
+                <div class="people-card-footer">
+
+                    <span>
+                        Manage employees
+                    </span>
+
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+
+                </div>
+
+            </button>
+
+
+            <!-- =====================================================
+                 SUPPLIERS
+                 ===================================================== -->
+            <button
+                type="button"
+                class="people-card people-card-suppliers"
+                data-people-url="{{ url_for('people.suppliers') }}"
+                data-page="suppliers"
+                aria-label="Open Suppliers"
+            >
+
+                <div class="people-card-top">
+
+                    <div class="people-card-icon">
+                        <i class="fa-solid fa-truck"></i>
+                    </div>
+
+                    <span class="people-card-arrow" aria-hidden="true">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </span>
+
+                </div>
+
+                <div class="people-card-body">
+
+                    <h2>Suppliers</h2>
+
+                    <p>
+                        Businesses and individuals that provide products,
+                        materials, or services to your organization.
+                    </p>
+
+                </div>
+
+                <div class="people-card-footer">
+
+                    <span>
+                        Manage suppliers
+                    </span>
+
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+
+                </div>
+
+            </button>
+
+
+            <!-- =====================================================
+                 CUSTOMERS
+                 ===================================================== -->
+            {% if show_customers %}
+            <button
+                type="button"
+                class="people-card people-card-customers"
+                data-people-url="{{ url_for('people.customers') }}"
+                data-page="customers"
+                aria-label="Open Customers"
+            >
+
+                <div class="people-card-top">
+
+                    <div class="people-card-icon">
+                        <i class="fa-solid fa-user-group"></i>
+                    </div>
+
+                    <span class="people-card-arrow" aria-hidden="true">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                    </span>
+
+                </div>
+
+                <div class="people-card-body">
+
+                    <h2>Customers</h2>
+
+                    <p>Tenants, their active leases, and property-unit assignments.</p>
+
+                </div>
+
+                <div class="people-card-footer">
+
+                    <span>
+                        Manage customers
+                    </span>
+
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+
+                </div>
+
+            </button>
+            {% endif %}
+
+        </div>
+
+
+        <!-- =========================================================
+             INFORMATION PANEL
+             ========================================================= -->
+        <aside class="people-info">
+
+            <div class="people-info-icon" aria-hidden="true">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+
+            <div class="people-info-content">
+
+                <strong>One People directory</strong>
+
+                <p>
+                    UOMS keeps people organized across your enabled modules.
+                    Customer records are available when the organization
+                    operates Property Management.
+                </p>
+
+            </div>
+
+        </aside>
+
+    </main>
+
+</section>
+
+
+<style>
+    /* =========================================================
+       UOMS PEOPLE PAGE
+       ---------------------------------------------------------
+       Light theme is the default.
+       Dark theme can be activated later by applying
+       [data-theme="dark"] to the dashboard/root element.
+       ========================================================= */
+
+    #peoplePage {
+        --people-bg: #f6f8fb;
+        --people-surface: #ffffff;
+        --people-surface-soft: #f9fafb;
+        --people-border: #e5e7eb;
+        --people-border-strong: #d8dde5;
+
+        --people-text: #172033;
+        --people-text-soft: #5f6b7a;
+        --people-text-muted: #8a94a3;
+
+        --people-primary: #2563eb;
+        --people-primary-soft: #eff6ff;
+
+        --people-success: #059669;
+        --people-success-soft: #ecfdf5;
+
+        --people-warning: #d97706;
+        --people-warning-soft: #fffbeb;
+
+        --people-purple: #7c3aed;
+        --people-purple-soft: #f5f3ff;
+
+        --people-shadow:
+            0 4px 18px rgba(16, 24, 40, 0.055);
+
+        --people-shadow-hover:
+            0 14px 32px rgba(16, 24, 40, 0.10);
+
+        --people-radius-lg: 18px;
+        --people-radius-md: 12px;
+
+        width: 100%;
+        min-height: 100%;
+
+        color: var(--people-text);
+        background: var(--people-bg);
+
+        box-sizing: border-box;
+
+        animation: peoplePageReveal 0.35s ease both;
+    }
+
+
+    /* =========================================================
+       DARK THEME READY
+       ========================================================= */
+
+    [data-theme="dark"] #peoplePage {
+        --people-bg: #0f1117;
+        --people-surface: #171a22;
+        --people-surface-soft: #1c202a;
+        --people-border: #2a303b;
+        --people-border-strong: #363d49;
+
+        --people-text: #f3f4f6;
+        --people-text-soft: #b5bdc9;
+        --people-text-muted: #838d9c;
+
+        --people-primary-soft: rgba(37, 99, 235, 0.15);
+        --people-success-soft: rgba(5, 150, 105, 0.14);
+        --people-warning-soft: rgba(217, 119, 6, 0.14);
+        --people-purple-soft: rgba(124, 58, 237, 0.14);
+
+        --people-shadow:
+            0 4px 18px rgba(0, 0, 0, 0.25);
+
+        --people-shadow-hover:
+            0 16px 34px rgba(0, 0, 0, 0.34);
+    }
+
+
+    /* =========================================================
+       PAGE HEADER
+       ========================================================= */
+
+    #peoplePage .people-header {
+        padding: 20px 10px 10px;
+    }
+
+    #peoplePage .people-header-main {
+        display: flex;
+        align-items: flex-start;
+        gap: 16px;
+        /**max-width: 1100px;**/
+    }
+
+    #peoplePage .people-title-icon {
+        width: 46px;
+        height: 46px;
+
+        flex: 0 0 46px;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        border-radius: 13px;
+
+        color: var(--people-primary);
+        background: var(--people-primary-soft);
+
+        font-size: 18px;
+
+        box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.06);
+    }
+
+    #peoplePage .people-eyebrow {
+        display: block;
+
+        margin-bottom: 4px;
+
+        font-size: 11px;
+        font-weight: 700;
+
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+
+        color: var(--people-text-muted);
+    }
+
+    #peoplePage .people-title {
+        margin: 0;
+
+        font-size: clamp(24px, 2vw, 30px);
+        line-height: 1.2;
+
+        font-weight: 750;
+        letter-spacing: -0.025em;
+
+        color: var(--people-text);
+    }
+
+    #peoplePage .people-subtitle {
+        max-width: 720px;
+
+        margin: 8px 0 0;
+
+        font-size: 14px;
+        line-height: 1.65;
+
+        color: var(--people-text-soft);
+    }
+
+
+    /* =========================================================
+       MAIN CONTENT
+       ========================================================= */
+
+    #peoplePage .people-content {
+        padding: 20px 30px 36px;
+    }
+
+    #peoplePage .people-grid {
+        width: 100%;
+        /**max-width: 1100px;**/
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 10px;
+    }
+
+
+    /* =========================================================
+       CARD
+       ========================================================= */
+
+    #peoplePage .people-card {
+        position: relative;
+
+        min-width: 0;
+        min-height: 228px;
+
+        display: flex;
+        flex-direction: column;
+
+        padding: 22px;
+
+        border: 1px solid var(--people-border);
+        border-radius: var(--people-radius-lg);
+
+        background: var(--people-surface);
+
+        color: var(--people-text);
+
+        text-align: left;
+        font: inherit;
+
+        cursor: pointer;
+
+        box-shadow: var(--people-shadow);
+
+        overflow: hidden;
+
+        transition:
+            transform 0.22s ease,
+            box-shadow 0.22s ease,
+            border-color 0.22s ease,
+            background 0.22s ease;
+
+        animation: peopleCardReveal 0.5s ease both;
+    }
+
+    #peoplePage .people-card:nth-child(1) {
+        animation-delay: 0.04s;
+    }
+
+    #peoplePage .people-card:nth-child(2) {
+        animation-delay: 0.09s;
+    }
+
+    #peoplePage .people-card:nth-child(3) {
+        animation-delay: 0.14s;
+    }
+
+    #peoplePage .people-card:nth-child(4) {
+        animation-delay: 0.19s;
+    }
+
+    /*
+     * Subtle accent line.
+     */
+    #peoplePage .people-card::before {
+        content: "";
+
+        position: absolute;
+
+        top: 0;
+        left: 0;
+
+        width: 100%;
+        height: 3px;
+
+        background: var(--people-card-accent);
+
+        transform: scaleX(0);
+        transform-origin: left;
+
+        transition: transform 0.25s ease;
+    }
+
+    #peoplePage .people-card:hover {
+        transform: translateY(-3px);
+
+        border-color: var(--people-border-strong);
+
+        box-shadow: var(--people-shadow-hover);
+    }
+
+    #peoplePage .people-card:hover::before {
+        transform: scaleX(1);
+    }
+
+    #peoplePage .people-card:active {
+        transform: translateY(-1px);
+    }
+
+    #peoplePage .people-card:focus-visible {
+        outline: 3px solid rgba(37, 99, 235, 0.22);
+        outline-offset: 3px;
+    }
+
+
+    /* =========================================================
+       CARD ACCENTS
+       ========================================================= */
+
+    #peoplePage .people-card-users {
+        --people-card-accent: #2563eb;
+    }
+
+    #peoplePage .people-card-employees {
+        --people-card-accent: #059669;
+    }
+
+    #peoplePage .people-card-suppliers {
+        --people-card-accent: #d97706;
+    }
+
+    #peoplePage .people-card-customers {
+        --people-card-accent: #7c3aed;
+    }
+
+
+    /* =========================================================
+       CARD TOP
+       ========================================================= */
+
+    #peoplePage .people-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        margin-bottom: 22px;
+    }
+
+    #peoplePage .people-card-icon {
+        width: 48px;
+        height: 48px;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        border-radius: 14px;
+
+        font-size: 18px;
+
+        transition:
+            transform 0.22s ease,
+            background 0.22s ease;
+    }
+
+    #peoplePage .people-card:hover .people-card-icon {
+        transform: scale(1.045);
+    }
+
+    #peoplePage .people-card-users .people-card-icon {
+        color: var(--people-primary);
+        background: var(--people-primary-soft);
+    }
+
+    #peoplePage .people-card-employees .people-card-icon {
+        color: var(--people-success);
+        background: var(--people-success-soft);
+    }
+
+    #peoplePage .people-card-suppliers .people-card-icon {
+        color: var(--people-warning);
+        background: var(--people-warning-soft);
+    }
+
+    #peoplePage .people-card-customers .people-card-icon {
+        color: var(--people-purple);
+        background: var(--people-purple-soft);
+    }
+
+    #peoplePage .people-card-arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        width: 31px;
+        height: 31px;
+
+        border: 1px solid var(--people-border);
+        border-radius: 9px;
+
+        color: var(--people-text-muted);
+
+        font-size: 11px;
+
+        transition:
+            color 0.2s ease,
+            border-color 0.2s ease,
+            transform 0.2s ease;
+    }
+
+    #peoplePage .people-card:hover .people-card-arrow {
+        color: var(--people-text);
+        border-color: var(--people-border-strong);
+        transform: translate(2px, -2px);
+    }
+
+
+    /* =========================================================
+       CARD BODY
+       ========================================================= */
+
+    #peoplePage .people-card-body {
+        flex: 1;
+    }
+
+    #peoplePage .people-card-body h2 {
+        margin: 0 0 8px;
+
+        font-size: 18px;
+        line-height: 1.3;
+
+        font-weight: 700;
+        letter-spacing: -0.01em;
+    }
+
+    #peoplePage .people-card-body p {
+        margin: 0;
+
+        max-width: 500px;
+
+        font-size: 13px;
+        line-height: 1.65;
+
+        color: var(--people-text-soft);
+    }
+
+
+    /* =========================================================
+       CARD FOOTER
+       ========================================================= */
+
+    #peoplePage .people-card-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+
+        margin-top: 24px;
+        padding-top: 15px;
+
+        border-top: 1px solid var(--people-border);
+
+        font-size: 12px;
+        font-weight: 650;
+
+        color: var(--people-text-muted);
+    }
+
+    #peoplePage .people-card-footer i {
+        font-size: 10px;
+
+        transition: transform 0.2s ease;
+    }
+
+    #peoplePage .people-card:hover
+    .people-card-footer i {
+        transform: translateX(4px);
+    }
+
+
+    /* =========================================================
+       INFORMATION PANEL
+       ========================================================= */
+
+    #peoplePage .people-info {
+        width: 100%;
+        max-width: 1100px;
+
+        display: flex;
+        align-items: flex-start;
+
+        gap: 12px;
+
+        margin-top: 20px;
+        padding: 16px 18px;
+
+        box-sizing: border-box;
+
+        border: 1px solid var(--people-border);
+        border-radius: 14px;
+
+        background: var(--people-surface);
+
+        box-shadow: 0 2px 8px rgba(16, 24, 40, 0.025);
+
+        animation: peopleInfoReveal 0.55s ease 0.23s both;
+    }
+
+    #peoplePage .people-info-icon {
+        width: 30px;
+        height: 30px;
+
+        flex: 0 0 30px;
+
+        display: flex;
+        align-items: center;
+        justify-content: center;
+
+        border-radius: 9px;
+
+        color: var(--people-primary);
+        background: var(--people-primary-soft);
+
+        font-size: 12px;
+    }
+
+    #peoplePage .people-info-content {
+        min-width: 0;
+    }
+
+    #peoplePage .people-info-content strong {
+        display: block;
+
+        margin-bottom: 3px;
+
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    #peoplePage .people-info-content p {
+        margin: 0;
+
+        font-size: 12px;
+        line-height: 1.6;
+
+        color: var(--people-text-soft);
+    }
+
+
+    /* =========================================================
+       RESPONSIVE
+       ========================================================= */
+
+    @media (max-width: 900px) {
+
+        #peoplePage .people-grid {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+
+    @media (max-width: 700px) {
+
+        #peoplePage .people-header {
+            padding: 24px 20px 8px;
+        }
+
+        #peoplePage .people-content {
+            padding: 16px 20px 28px;
+        }
+
+        #peoplePage .people-grid {
+            grid-template-columns: 1fr;
+            gap: 14px;
+        }
+
+        #peoplePage .people-card {
+            min-height: 205px;
+        }
+    }
+
+    @media (max-width: 480px) {
+
+        #peoplePage .people-header {
+            padding: 20px 16px 6px;
+        }
+
+        #peoplePage .people-content {
+            padding: 14px 16px 24px;
+        }
+
+        #peoplePage .people-header-main {
+            gap: 12px;
+        }
+
+        #peoplePage .people-title-icon {
+            width: 42px;
+            height: 42px;
+            flex-basis: 42px;
+        }
+
+        #peoplePage .people-card {
+            min-height: 195px;
+            padding: 19px;
+        }
+
+        #peoplePage .people-info {
+            padding: 14px;
+        }
+    }
+
+
+    /* =========================================================
+       REDUCED MOTION
+       ========================================================= */
+
+    @media (prefers-reduced-motion: reduce) {
+
+        #peoplePage,
+        #peoplePage .people-card,
+        #peoplePage .people-info,
+        #peoplePage .people-card-icon,
+        #peoplePage .people-card-arrow,
+        #peoplePage .people-card-footer i {
+            animation: none !important;
+            transition: none !important;
+        }
+    }
+
+
+    /* =========================================================
+       KEYFRAMES
+       ========================================================= */
+
+    @keyframes peoplePageReveal {
+
+        from {
+            opacity: 0;
+        }
+
+        to {
+            opacity: 1;
+        }
+
+    }
+
+
+    @keyframes peopleCardReveal {
+
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+    }
+
+
+    @keyframes peopleInfoReveal {
+
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+    }
+
+</style>

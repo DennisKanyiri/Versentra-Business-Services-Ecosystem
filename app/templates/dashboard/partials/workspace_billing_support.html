@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UOMS Billing Support Queue</title>
+    <style>
+        body{margin:0;padding:28px;background:#f4f7fa;color:#152536;font:15px/1.5 system-ui,sans-serif}
+        main{max-width:980px;margin:auto}.queue{display:grid;gap:14px}.ticket{padding:18px;border:1px solid #dbe3ec;border-radius:14px;background:#fff}
+        .ticket header{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.ticket h2{margin:0;font-size:18px}
+        .muted{color:#64748b;font-size:13px}.message{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}
+        button{border:0;border-radius:8px;padding:9px 12px;background:#0e7490;color:#fff;font-weight:700;cursor:pointer}
+        button:disabled{opacity:.6;cursor:wait}.empty{padding:32px;text-align:center;background:#fff;border-radius:14px;color:#64748b}
+        .status{padding:4px 9px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-size:12px;font-weight:700}
+    </style>
+</head>
+<body>
+<main>
+    <p class="muted">UOMS / Billing support</p>
+    <h1>Billing support requests</h1>
+    <p class="muted">Access is limited to configured UOMS support staff.</p>
+    <section class="queue" aria-live="polite">
+        {% for item in support_requests %}
+        <article class="ticket" data-support-id="{{ item.id }}">
+            <header>
+                <div>
+                    <h2>{{ item.organization.name if item.organization else "Workspace" }}</h2>
+                    <div class="muted">{{ item.opened_by_name }} ({{ item.opened_by_email }}) · {{ item.created_at.strftime("%Y-%m-%d %H:%M UTC") }}</div>
+                </div>
+                <span class="status">{{ item.status|capitalize }}</span>
+            </header>
+            <p class="message">{{ item.message }}</p>
+            {% if item.status != "resolved" %}
+            <button type="button" data-resolve-support="{{ item.id }}">Mark resolved</button>
+            {% elif item.resolved_at %}
+            <p class="muted">Resolved {{ item.resolved_at.strftime("%Y-%m-%d %H:%M UTC") }}</p>
+            {% endif %}
+        </article>
+        {% else %}
+        <div class="empty">There are no billing support requests.</div>
+        {% endfor %}
+    </section>
+</main>
+<script>
+    document.querySelectorAll("[data-resolve-support]").forEach(button => {
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            try {
+                const response = await fetch(`/billing/support/${button.dataset.resolveSupport}/resolve`, {
+                    method: "POST",
+                    headers: {"X-Requested-With": "XMLHttpRequest", "Accept": "application/json"}
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== "success") throw new Error(result.message || "Unable to update request.");
+                button.closest(".ticket").remove();
+            } catch (error) {
+                window.alert(error.message || "Unable to update request.");
+                button.disabled = false;
+            }
+        });
+    });
+</script>
+</body>
+</html>

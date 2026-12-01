@@ -1,0 +1,985 @@
+<div class="uoms-reports"
+     data-can-create="{{ can_create|lower }}"
+     data-can-export="{{ can_export|lower }}">
+
+    <style>
+        .uoms-reports {
+            --reports-bg: #f4f7fb;
+            --reports-card: #ffffff;
+            --reports-border: #e4e9f1;
+            --reports-text: #162235;
+            --reports-muted: #69788c;
+            --reports-primary: #315de8;
+            --reports-primary-soft: #eef3ff;
+            --reports-success: #16794c;
+            --reports-success-soft: #eaf8f1;
+
+            color: var(--reports-text);
+            font-family: Inter, -apple-system, BlinkMacSystemFont,
+                         "Segoe UI", sans-serif;
+            background: var(--reports-bg);
+            min-height: 100%;
+            padding: 14px;
+            box-sizing: border-box;
+        }
+
+        .uoms-reports * {
+            box-sizing: border-box;
+        }
+
+        .uoms-reports [hidden] {
+            display: none !important;
+        }
+
+        /* Header */
+
+        .reports-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .reports-title h1 {
+            margin: 0;
+            font-size: 25px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .reports-title p {
+            margin: 7px 0 0;
+            color: var(--reports-muted);
+            font-size: 14px;
+        }
+
+        .reports-eyebrow,
+        .report-card-context {
+            color: var(--reports-primary);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .09em;
+            text-transform: uppercase;
+        }
+
+        .reports-eyebrow {
+            display: inline-block;
+            margin-bottom: 7px;
+        }
+
+        .reports-primary-btn {
+            border: 0;
+            border-radius: 9px;
+            padding: 11px 16px;
+            background: var(--reports-primary);
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .reports-primary-btn:hover {
+            opacity: .92;
+        }
+
+        /* Explanation */
+
+        .reports-intro {
+            align-items: flex-start;
+            background: linear-gradient(110deg, #eef3ff, #f8faff);
+            border: 1px solid #dce6ff;
+            border-radius: 14px;
+            display: flex;
+            gap: 13px;
+            padding: 16px 18px;
+            margin-bottom: 26px;
+        }
+
+        .reports-intro-icon {
+            align-items: center;
+            background: #fff;
+            border: 1px solid #e1e8fa;
+            border-radius: 11px;
+            color: var(--reports-primary);
+            display: inline-flex;
+            flex: 0 0 38px;
+            height: 38px;
+            justify-content: center;
+        }
+
+        .reports-intro-copy { min-width: 0; }
+
+        .reports-intro strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .reports-intro-copy > span {
+            color: #475569;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        /* Section */
+
+        .reports-section {
+            margin-bottom: 28px;
+        }
+
+        .reports-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 13px;
+        }
+
+        .reports-section-header h2 {
+            margin: 0;
+            font-size: 18px;
+            letter-spacing: -.02em;
+        }
+
+        .reports-section-header span {
+            color: var(--reports-muted);
+            font-size: 12px;
+        }
+
+        .reports-section-lead {
+            color: var(--reports-muted);
+            font-size: 13px;
+            line-height: 1.55;
+            margin: -5px 0 14px;
+        }
+
+        /* Report types */
+
+        .reports-type-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+            gap: 12px;
+        }
+
+        .report-type-card {
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            min-height: 178px;
+            position: relative;
+            text-align: left;
+            width: 100%;
+            background: var(--reports-card);
+            border: 1px solid var(--reports-border);
+            border-radius: 14px;
+            padding: 17px;
+            cursor: pointer;
+            transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+        }
+
+        .report-type-card:hover,
+        .report-type-card:focus-visible {
+            border-color: #b7c8ff;
+            box-shadow: 0 10px 26px rgba(35, 67, 140, .09);
+            outline: none;
+            transform: translateY(-2px);
+        }
+
+        .report-card-top {
+            align-items: center;
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 15px;
+        }
+
+        .report-type-icon {
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            background: var(--reports-primary-soft);
+            color: var(--reports-primary);
+            margin-bottom: 0;
+        }
+
+        .report-card-arrow {
+            align-items: center;
+            border: 1px solid var(--reports-border);
+            border-radius: 50%;
+            color: var(--reports-muted);
+            display: inline-flex;
+            height: 30px;
+            justify-content: center;
+            width: 30px;
+        }
+
+        .report-type-card:hover .report-card-arrow {
+            background: var(--reports-primary);
+            border-color: var(--reports-primary);
+            color: white;
+        }
+
+        .report-card-title {
+            color: var(--reports-text);
+            font-size: 15px;
+            letter-spacing: -.01em;
+            margin: 7px 0;
+            font-weight: 700;
+        }
+
+        .report-card-description {
+            flex: 1;
+            margin: 0 0 15px;
+            color: var(--reports-muted);
+            line-height: 1.5;
+            font-size: 12.5px;
+        }
+
+        .report-type-card:disabled {
+            cursor: not-allowed;
+            opacity: .65;
+        }
+
+        .report-type-card:disabled:hover {
+            border-color: var(--reports-border);
+            box-shadow: none;
+            transform: none;
+        }
+
+        .report-card-context {
+            color: var(--reports-muted);
+            font-size: 10px;
+            letter-spacing: .045em;
+        }
+
+        .report-card-action {
+            align-items: center;
+            color: var(--reports-primary);
+            display: flex;
+            font-size: 12px;
+            font-weight: 700;
+            gap: 6px;
+        }
+
+        /* Recent reports */
+
+        .reports-table-wrap {
+            overflow-x: auto;
+            background: var(--reports-card);
+            border: 1px solid var(--reports-border);
+            border-radius: 12px;
+        }
+
+        .reports-table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 700px;
+        }
+
+        .reports-table th {
+            text-align: left;
+            padding: 13px 16px;
+            color: var(--reports-muted);
+            background: #fafbfc;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: .4px;
+        }
+
+        .reports-table td {
+            padding: 14px 16px;
+            border-top: 1px solid var(--reports-border);
+            font-size: 13px;
+        }
+
+        .report-name {
+            font-weight: 600;
+        }
+
+        .report-meta {
+            color: var(--reports-muted);
+            font-size: 11px;
+            margin-top: 3px;
+        }
+
+        .report-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 4px 8px;
+            border-radius: 20px;
+            background: var(--reports-success-soft);
+            color: var(--reports-success);
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .report-action {
+            border: 1px solid var(--reports-border);
+            background: white;
+            border-radius: 7px;
+            padding: 7px 10px;
+            cursor: pointer;
+            color: var(--reports-text);
+        }
+
+        .report-action:hover {
+            background: #f8fafc;
+        }
+
+        /* Modules */
+
+        .reports-module-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .reports-module-card {
+            background: white;
+            border: 1px solid var(--reports-border);
+            border-radius: 12px;
+            padding: 17px;
+        }
+
+        .reports-module-card h3 {
+            margin: 0 0 12px;
+            font-size: 14px;
+        }
+
+        .reports-module-info {
+            display: flex;
+            justify-content: space-between;
+            color: var(--reports-muted);
+            font-size: 12px;
+            margin-bottom: 12px;
+        }
+
+        .reports-module-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--reports-primary);
+            font-size: 12px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* Generator dialog */
+
+        .report-modal[hidden] {
+            display: none;
+        }
+
+        .report-modal {
+            position: fixed;
+            z-index: 1001;
+            display: grid;
+            place-items: center;
+            padding: 18px;
+            background: rgba(15, 23, 42, .34);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            overscroll-behavior: contain;
+        }
+
+        #mainContent.reports-modal-open {
+            overflow: hidden !important;
+        }
+
+        .report-generator {
+            width: min(720px, 100%);
+            max-height: 100%;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid var(--reports-border);
+            border-radius: 18px;
+            padding: 24px;
+            box-shadow: 0 22px 60px rgba(15, 23, 42, .22);
+        }
+
+        .report-dialog-heading {
+            align-items: flex-start;
+            display: flex;
+            gap: 14px;
+            justify-content: space-between;
+            margin-bottom: 22px;
+        }
+
+        .report-dialog-kicker {
+            color: var(--reports-primary);
+            font-size: 10px;
+            font-weight: 750;
+            letter-spacing: .1em;
+            margin: 0 0 6px;
+            text-transform: uppercase;
+        }
+
+        .report-dialog-heading h2 {
+            font-size: 21px;
+            letter-spacing: -.03em;
+            margin: 0 0 6px;
+        }
+
+        .report-dialog-description {
+            color: var(--reports-muted);
+            font-size: 13px;
+            line-height: 1.5;
+            margin: 0;
+        }
+
+        .report-modal-close {
+            align-items: center;
+            background: #f5f7fb;
+            border: 1px solid var(--reports-border);
+            border-radius: 10px;
+            color: var(--reports-muted);
+            cursor: pointer;
+            display: inline-flex;
+            flex: 0 0 38px;
+            height: 38px;
+            justify-content: center;
+        }
+
+        .report-modal-close:hover { background: #edf1f8; color: var(--reports-text); }
+
+        .report-setup-fields {
+            background: #f8faff;
+            border: 1px solid #e9eef8;
+            border-radius: 14px;
+            padding: 17px;
+        }
+
+        .generator-grid {
+            display: grid;
+            grid-template-columns:
+                repeat(2, minmax(0, 1fr));
+            gap: 15px;
+        }
+
+        .generator-field label {
+            display: block;
+            margin-bottom: 6px;
+            color: #39475c;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .generator-field select,
+        .generator-field input {
+            width: 100%;
+            border: 1px solid var(--reports-border);
+            border-radius: 9px;
+            color: var(--reports-text);
+            padding: 11px 12px;
+            background: white;
+            font-size: 13px;
+            min-height: 42px;
+        }
+
+        .generator-field select:focus-visible {
+            border-color: #8ca6ff;
+            box-shadow: 0 0 0 3px rgba(49, 93, 232, .12);
+            outline: none;
+        }
+
+        .report-setup-note {
+            align-items: flex-start;
+            color: var(--reports-muted);
+            display: flex;
+            font-size: 11px;
+            gap: 8px;
+            line-height: 1.5;
+            margin: 13px 2px 0;
+        }
+
+        .report-setup-note i {
+            color: var(--reports-primary);
+            margin-top: 2px;
+        }
+
+        .generator-actions {
+            display: flex;
+            justify-content: flex-end;
+            margin-top: 19px;
+            gap: 8px;
+        }
+
+        .reports-secondary-btn {
+            border: 1px solid var(--reports-border);
+            background: white;
+            border-radius: 8px;
+            padding: 10px 14px;
+            cursor: pointer;
+            font-weight: 600;
+            padding: 10px 15px;
+        }
+
+        .generator-actions .reports-primary-btn {
+            justify-content: center;
+            min-width: 166px;
+        }
+
+        .reports-empty {
+            background: #fff;
+            border: 1px dashed #cbd4e2;
+            border-radius: 14px;
+            color: var(--reports-muted);
+            font-size: 13px;
+            padding: 22px;
+            text-align: center;
+        }
+
+        /* Responsive */
+
+        @media (max-width: 700px) {
+
+            .uoms-reports {
+                padding: 15px;
+            }
+
+            .reports-header {
+                flex-direction: column;
+            }
+
+            .reports-header > .reports-primary-btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .report-generator { padding: 18px; }
+            .generator-grid { grid-template-columns: minmax(0, 1fr); }
+            .generator-actions { flex-direction: column-reverse; }
+            .generator-actions > button { width: 100%; }
+            .report-modal { padding: 12px; }
+            .reports-intro { padding: 14px; }
+            .report-type-card { min-height: 164px; }
+        }
+    </style>
+
+
+    <!-- HEADER -->
+
+    <div class="reports-header">
+
+        <div class="reports-title">
+
+            <span class="reports-eyebrow">Organization intelligence</span>
+            <h1>Reports</h1>
+
+            <p>
+                Turn your day-to-day operations into clear, shareable records.
+            </p>
+
+        </div>
+
+        <button
+            class="reports-primary-btn"
+            type="button"
+            data-report-action="open-generator"
+            {% if not can_create %}hidden{% endif %}>
+
+            <i class="fa-solid fa-plus"></i>
+
+            Create Report
+
+        </button>
+
+    </div>
+
+
+    <!-- SIMPLE EXPLANATION -->
+
+    <div class="reports-intro">
+
+        <span class="reports-intro-icon"><i class="fa-solid fa-lightbulb"></i></span>
+        <div class="reports-intro-copy">
+            <strong>Reliable records, ready when you need them.</strong>
+            <span>
+                Build and save downloadable snapshots from your enabled business areas.
+                {% if single_domain %}
+                Reports are tailored to {{ modules[0].name if modules else "your business domain" }}.
+                {% else %}
+                Choose an organization, module or operating unit scope.
+                {% endif %}
+                Financial reports keep each module and currency clearly identified.
+            </span>
+        </div>
+
+    </div>
+
+
+    <!-- GENERATOR MODAL -->
+
+    <div class="report-modal" id="uoms-report-modal" hidden aria-hidden="true">
+      <section
+        class="report-generator"
+        id="uoms-report-generator"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="report-generator-title"
+        aria-describedby="report-generator-description"
+        tabindex="-1">
+
+        <div class="report-dialog-heading">
+            <div>
+                <p class="report-dialog-kicker">Report setup</p>
+                <h2 id="report-generator-title">Create a report</h2>
+                <p id="report-generator-description" class="report-dialog-description">
+                    Choose the report scope, time period and download format.
+                </p>
+            </div>
+            <button type="button" class="report-modal-close" data-report-action="close-generator" aria-label="Close report setup">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="report-setup-fields">
+          <div class="generator-grid">
+            <div class="generator-field">
+
+                <label for="report-type">Report type</label>
+
+                <select id="report-type">
+
+                    {% for report in report_types %}
+
+                    <option
+                        value="{{ report.id }}"
+                        data-report-name="{{ report.name }}"
+                        data-report-description="{{ report.description }}">
+                        {{ report.name }}
+                    </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <div class="generator-field">
+
+                <label for="report-scope">Business scope</label>
+
+                <select id="report-scope">
+
+                    {% if not single_domain %}
+                    <option value="organization">Entire organization</option>
+                    {% endif %}
+
+                    {% for module in modules %}
+
+                    <option value="module-{{ module.id }}">
+                        {{ module.name }}
+                    </option>
+                    {% for unit in module.units %}
+                    <option value="unit-{{ module.id }}-{{ unit.id }}">
+                        {{ module.name }} · {{ unit.name }}
+                    </option>
+                    {% endfor %}
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <div class="generator-field">
+
+                <label for="report-period">Reporting period</label>
+
+                <select id="report-period">
+
+                    <option value="current">
+                        Current period
+                    </option>
+
+                    <option value="7d">
+                        Last 7 days
+                    </option>
+
+                    <option value="30d">
+                        Last 30 days
+                    </option>
+
+                    <option value="90d">
+                        Last 90 days
+                    </option>
+
+                    <option value="12m">
+                        Last 12 months
+                    </option>
+
+                </select>
+
+            </div>
+
+
+            <div class="generator-field">
+
+                <label for="report-format">Download format</label>
+
+                <select id="report-format">
+
+                    <option value="CSV">
+                        CSV
+                    </option>
+                    <option value="JSON">
+                        JSON
+                    </option>
+
+                </select>
+              </div>
+          </div>
+          <p class="report-setup-note">
+              <i class="fa-solid fa-shield-halved"></i>
+              <span>Your report is saved to this organization. Data is limited to the selected business scope.</span>
+          </p>
+        </div>
+
+
+        <div class="generator-actions">
+
+            <button
+                class="reports-secondary-btn"
+                type="button"
+                data-report-action="close-generator">
+
+                Cancel
+
+            </button>
+
+            <button
+                class="reports-primary-btn"
+                type="button"
+                data-report-action="generate">
+
+                <i class="fa-solid fa-file-export"></i>
+
+                Generate Report
+
+            </button>
+
+        </div>
+
+      </section>
+    </div>
+
+
+    <!-- REPORT TYPES -->
+
+    <section class="reports-section">
+
+        <div class="reports-section-header">
+            <h2>What would you like to report?</h2>
+            <span>{{ report_cards|length }} report options</span>
+        </div>
+        <p class="reports-section-lead">
+            {% if can_create %}
+            Choose a business-specific starting point. We’ll open the report setup with the relevant report type and scope already selected.
+            {% else %}
+            Your access allows you to review saved reports. Report creation requires additional permission.
+            {% endif %}
+        </p>
+
+
+        <div class="reports-type-grid">
+
+            {% for report in report_cards %}
+
+            <button
+                type="button"
+                class="report-type-card"
+                data-report-type="{{ report.type }}"
+                data-report-scope="{{ report.scope }}"
+                data-report-name="{{ report.name }}"
+                data-report-description="{{ report.description }}"
+                {% if not can_create %}disabled aria-label="{{ report.name }} (report creation permission required)"{% endif %}>
+                <span class="report-card-top">
+                    <span class="report-type-icon">
+                        <i class="fa-solid {{ report.icon }}"></i>
+                    </span>
+                    <span class="report-card-arrow"><i class="fa-solid fa-arrow-up-right"></i></span>
+                </span>
+                <span class="report-card-context">{{ report.context }}</span>
+                <span class="report-card-title">{{ report.name }}</span>
+                <span class="report-card-description">{{ report.description }}</span>
+                <span class="report-card-action">Configure report <i class="fa-solid fa-arrow-right"></i></span>
+            </button>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+
+    <!-- RECENT REPORTS -->
+
+    <section class="reports-section">
+
+        <div class="reports-section-header">
+
+            <h2>Recent reports</h2>
+
+            <span>
+                Recently generated records
+            </span>
+
+        </div>
+
+
+        <div class="reports-table-wrap">
+
+            <table class="reports-table">
+
+                <thead>
+
+                    <tr>
+
+                        <th>Report</th>
+                        <th>Scope</th>
+                        <th>Period</th>
+                        <th>Created</th>
+                        <th>Status</th>
+                        <th></th>
+
+                    </tr>
+
+                </thead>
+
+                <tbody id="reportsRecentList">
+
+                    {% for report in recent_reports %}
+
+                    <tr>
+
+                        <td>
+
+                            <div class="report-name">
+                                {{ report.name }}
+                            </div>
+
+                            <div class="report-meta">
+                                {{ report.category }}
+                                · {{ report.format }}
+                            </div>
+
+                        </td>
+
+                        <td>
+                            {{ report.scope }}
+                        </td>
+
+                        <td>
+                            {{ report.period }}
+                        </td>
+
+                        <td>
+                            {{ report.created }}
+                        </td>
+
+                        <td>
+
+                            <span class="report-status">
+
+                                <i class="fa-solid fa-circle-check"></i>
+
+                                {{ report.status }}
+
+                            </span>
+
+                        </td>
+
+                        <td>
+
+                            {% if can_export %}
+                            <a class="report-action" href="{{ report.download_url }}" title="Download report" download>
+                                <i class="fa-solid fa-download"></i>
+                            </a>
+                            {% endif %}
+
+                        </td>
+
+                    </tr>
+
+                    {% endfor %}
+                    {% if not recent_reports %}
+                    <tr><td colspan="6">No reports have been generated yet.</td></tr>
+                    {% endif %}
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+
+    <!-- MODULES -->
+
+    <section class="reports-section">
+
+        <div class="reports-section-header">
+
+            <h2>Reports by module</h2>
+
+            <span>
+                Explore reports for each area of your organization
+            </span>
+
+        </div>
+
+
+        <div class="reports-module-grid">
+
+            {% for module in modules %}
+
+            <div class="reports-module-card">
+
+                <h3>
+                    {{ module.name }}
+                </h3>
+
+                <div class="reports-module-info">
+
+                    <span>
+                        {{ module.units|length }} operating units
+                    </span>
+
+                    <strong>
+                        {{ module.report_count }} saved reports
+                    </strong>
+
+                </div>
+
+                <a
+                    href="#"
+                    class="reports-module-link"
+                    data-module-id="{{ module.id }}"
+                    {% if not can_create %}hidden{% endif %}>
+
+                    View module reports
+
+                    <i class="fa-solid fa-arrow-right"></i>
+
+                </a>
+
+            </div>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+</div>

@@ -1,0 +1,525 @@
+    <div
+        id="dashboardInitialLoading"
+        class="uc-setup-incomplete"
+        role="status"
+        aria-live="polite"
+
+        data-module-name="{{ selected_module.name if selected_module else '' }}"
+        data-module-status="{{ selected_module.status if selected_module else '' }}"
+        data-module-code="{{ selected_module.code if selected_module else '' }}"
+    >
+
+        <style>
+            #dashboardInitialLoading {
+                --dash-accent: #0e7490;
+                --dash-accent-dark: #0c5d75;
+                --dash-accent-soft: #ecfeff;
+                --dash-bg: #f7f9fb;
+                --dash-surface: #ffffff;
+                --dash-border: #d9e2e8;
+                --dash-text: #0f172a;
+                --dash-muted: #64748b;
+                --dash-success: #15803d;
+
+                width: 100%;
+                
+
+                display: flex;
+                align-items: center;
+                justify-content: center;
+
+                
+                /*padding: 40px 24px;
+                background:
+                    radial-gradient(
+                        circle at top right,
+                        rgba(14,116,144,.08),
+                        transparent 34%
+                    ),
+                    linear-gradient(
+                        180deg,
+                        var(--dash-bg),
+                        #ffffff
+                    );*/
+
+                color: var(--dash-text);
+
+                box-sizing: border-box;
+                font-family:
+                    -apple-system,
+                    BlinkMacSystemFont,
+                    "Segoe UI",
+                    Inter,
+                    Roboto,
+                    Arial,
+                    sans-serif;
+
+                overflow: hidden;
+            }
+
+            #dashboardInitialLoading *,
+            #dashboardInitialLoading *::before,
+            #dashboardInitialLoading *::after {
+                box-sizing: border-box;
+            }
+
+            #dashboardInitialLoading .dash-setup-card {
+                width: 100%;
+                max-width: none;
+                /*background: var(--dash-surface);
+                border: 1px solid var(--dash-border);
+                border-radius: 22px;
+                
+                box-shadow:
+                    0 20px 55px rgba(15,23,42,.08),
+                    0 2px 8px rgba(15,23,42,.04);
+                max-width: 1000px;*/
+
+                animation: dashSetupEnter .4s ease both;
+                padding: 38px;
+                margin: auto;
+
+            }
+
+            #dashboardInitialLoading .dash-top {
+                display: flex;
+                align-items: flex-start;
+                gap: 20px;
+                margin-bottom: 26px;
+            }
+
+            #dashboardInitialLoading .dash-icon {
+                flex: 0 0 58px;
+                width: 58px;
+                height: 58px;
+                border-radius: 16px;
+
+                display: flex;
+                align-items: center;
+                justify-content: center;
+
+                background: var(--dash-accent-soft);
+                color: var(--dash-accent);
+                font-size: 24px;
+
+                box-shadow: inset 0 0 0 1px rgba(14,116,144,.08);
+            }
+
+            #dashboardInitialLoading .dash-heading {
+                flex: 1;
+                min-width: 0;
+            }
+
+            #dashboardInitialLoading .dash-eyebrow {
+                margin: 0 0 5px;
+                color: var(--dash-accent);
+                font-size: 11px;
+                font-weight: 800;
+                letter-spacing: .08em;
+                text-transform: uppercase;
+            }
+
+            #dashboardInitialLoading h2 {
+                margin: 0;
+                font-size: clamp(22px, 3vw, 30px);
+                line-height: 1.15;
+                letter-spacing: -.025em;
+            }
+
+            #dashboardInitialLoading .dash-subtitle {
+                margin: 9px 0 0;
+                max-width: 680px;
+                color: var(--dash-muted);
+                font-size: 14px;
+                line-height: 1.6;
+            }
+
+            #dashboardInitialLoading .dash-domain {
+                display: inline-flex;
+                align-items: center;
+                gap: 7px;
+
+                margin-top: 13px;
+                padding: 6px 10px;
+
+                border-radius: 999px;
+                background: #f0fdfa;
+                color: #0f766e;
+
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+            #dashboardInitialLoading .dash-content-grid {
+                display: grid;
+                grid-template-columns: minmax(0, 1.35fr) minmax(260px, .65fr);
+                gap: 22px;
+                margin-top: 26px;
+            }
+
+            #dashboardInitialLoading .dash-panel {
+                border: 1px solid var(--dash-border);
+                border-radius: 15px;
+                padding: 18px;
+                background: #fff;
+            }
+
+            #dashboardInitialLoading .dash-panel-title {
+                margin: 0 0 12px;
+                font-size: 13px;
+                font-weight: 750;
+            }
+
+            #dashboardInitialLoading .dash-progress {
+                height: 8px;
+                overflow: hidden;
+                border-radius: 999px;
+                background: #e8eef2;
+                margin-bottom: 9px;
+            }
+
+            #dashboardInitialLoading .dash-progress span {
+                display: block;
+                width: 35%;
+                height: 100%;
+                border-radius: inherit;
+                background: linear-gradient(
+                    90deg,
+                    var(--dash-accent),
+                    #22a6bd
+                );
+            }
+
+            #dashboardInitialLoading .dash-progress-caption {
+                display: flex;
+                justify-content: space-between;
+                gap: 12px;
+                color: var(--dash-muted);
+                font-size: 12px;
+            }
+
+            #dashboardInitialLoading .dash-benefits {
+                display: grid;
+                gap: 10px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+            }
+
+            #dashboardInitialLoading .dash-benefits li {
+                display: flex;
+                align-items: flex-start;
+                gap: 9px;
+
+                color: #334155;
+                font-size: 13px;
+                line-height: 1.5;
+            }
+
+            #dashboardInitialLoading .dash-benefits i {
+                flex-shrink: 0;
+                margin-top: 3px;
+                color: var(--dash-success);
+            }
+
+            #dashboardInitialLoading .dash-actions {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 14px;
+                flex-wrap: wrap;
+
+                margin-top: 26px;
+                padding-top: 20px;
+                border-top: 1px solid var(--dash-border);
+            }
+
+            #dashboardInitialLoading .dash-note {
+                color: var(--dash-muted);
+                font-size: 12px;
+                line-height: 1.5;
+            }
+
+            #dashboardInitialLoading .dash-action-buttons {
+                display: inline-flex;
+                align-items: center;
+                gap: 9px;
+                flex-wrap: wrap;
+            }
+
+            #dashboardInitialLoading .dash-cta {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+
+                min-height: 42px;
+                padding: 10px 18px;
+
+                border: 0;
+                border-radius: 10px;
+
+                background: var(--dash-accent);
+                color: #fff;
+
+                font-size: 13.5px;
+                font-weight: 700;
+
+                cursor: pointer;
+                transition:
+                    background-color .18s ease,
+                    transform .12s ease,
+                    box-shadow .18s ease;
+            }
+
+            #dashboardInitialLoading .dash-cta:hover {
+                background: var(--dash-accent-dark);
+                box-shadow: 0 7px 18px rgba(14,116,144,.20);
+            }
+
+            #dashboardInitialLoading .dash-cta-secondary {
+                border: 1px solid var(--dash-border);
+                background: #fff;
+                color: var(--dash-text);
+            }
+
+            #dashboardInitialLoading .dash-cta-secondary:hover {
+                background: var(--dash-accent-soft);
+                box-shadow: none;
+            }
+
+            #dashboardInitialLoading .dash-cta:active {
+                transform: translateY(1px);
+            }
+
+            #dashboardInitialLoading .dash-cta:focus-visible {
+                outline: 2px solid var(--dash-accent);
+                outline-offset: 3px;
+            }
+
+            /*
+            * FUTURE MODULE DESCRIPTION / CAPABILITIES
+            *
+            * Keep this section commented until the endpoint supplies
+            * module description/capability data.
+            *
+            * Example later:
+            *
+            * {{ selected_module.description }}
+            *
+            * and:
+            *
+            * {% for feature in selected_module.features %}
+            *     ...
+            * {% endfor %}
+            *
+            * Do not uncomment until those variables are supplied.
+            */
+
+            @keyframes dashSetupEnter {
+                from {
+                    opacity: 0;
+                    transform: translateY(10px);
+                }
+
+                to {
+                    opacity: 1;
+                    transform: translateY(0);
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                #dashboardInitialLoading .dash-setup-card {
+                    animation: none;
+                }
+            }
+
+            @media (max-width: 800px) {
+                #dashboardInitialLoading {
+                    align-items: flex-start;
+                    padding: 28px 18px;
+                }
+
+                #dashboardInitialLoading .dash-setup-card {
+                    padding: 28px 22px;
+                }
+
+                #dashboardInitialLoading .dash-content-grid {
+                    grid-template-columns: 1fr;
+                }
+            }
+
+            @media (max-width: 560px) {
+                #dashboardInitialLoading {
+                    min-height: calc(100vh - 64px);
+                    min-height: calc(100dvh - 64px);
+                    padding: 16px 12px;
+                }
+
+                #dashboardInitialLoading .dash-setup-card {
+                    border-radius: 17px;
+                    padding: 22px 17px;
+                }
+
+                #dashboardInitialLoading .dash-top {
+                    gap: 14px;
+                }
+
+                #dashboardInitialLoading .dash-icon {
+                    width: 46px;
+                    height: 46px;
+                    flex-basis: 46px;
+                    border-radius: 13px;
+                    font-size: 19px;
+                }
+
+                #dashboardInitialLoading .dash-actions {
+                    align-items: stretch;
+                    flex-direction: column;
+                }
+
+                #dashboardInitialLoading .dash-cta {
+                    width: 100%;
+                }
+
+                #dashboardInitialLoading .dash-action-buttons {
+                    width: 100%;
+                    flex-direction: column;
+                    align-items: stretch;
+                }
+            }
+        </style>
+
+        <div class="dash-setup-card">
+
+            <div class="dash-top">
+
+                <div class="dash-icon" aria-hidden="true">
+                    <i class="fa-solid fa-credit-card"></i>
+                </div>
+
+                <div class="dash-heading">
+
+                    <p class="dash-eyebrow">
+                        WORKSPACE BILLING
+                    </p>
+
+                    <h2>
+                        {% if billing_workspace.subscription_status == "payment_required" %}
+                        Restore workspace access
+                        {% else %}
+                        Choose one plan for your whole workspace
+                        {% endif %}
+                    </h2>
+
+                    <p class="dash-subtitle">
+                        {% if billing_workspace.subscription_status == "payment_required" %}
+                        Workspace access has ended. Review the fixed workspace plan amount to restore access. No real payment is collected.
+                        {% else %}
+                        The workspace plan has a fixed rate. Optional module access is billed separately for only the time left in the workspace period.
+                        Start with the free trial, then choose monthly or yearly billing.
+                        {% endif %}
+                    </p>
+
+                    <div class="dash-domain">
+                        <i class="fa-solid fa-building"></i>
+                        <span>
+                            {{ billing_workspace.scope_label }}
+                        </span>
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="dash-content-grid">
+
+                <div class="dash-panel">
+
+                    <h3 class="dash-panel-title">Workspace plan</h3>
+
+                    <div class="dash-progress" aria-hidden="true">
+                        <span></span>
+                    </div>
+
+                    <div class="dash-progress-caption">
+                        <span>Workspace services</span>
+                        <span>Fixed plan rate</span>
+                    </div>
+
+                    <p class="dash-subtitle" style="margin-top:14px;">
+                        Basic, Pro, and Max have a fixed workspace rate, independent of the number of configured modules. Choose monthly or yearly billing on the plan page.
+                    </p>
+                    <p class="dash-subtitle" style="margin-top:10px;">
+                        Workspace access and shared service limits follow the selected plan.
+                    </p>
+
+                </div>
+
+
+                <div class="dash-panel">
+
+                        <h3 class="dash-panel-title">Workspace billing</h3>
+
+                    <ul class="dash-benefits">
+
+                        <li>
+                            <i class="fa-solid fa-circle-check"></i>
+                        <span>Workspace services and configured modules follow separate, clearly stated charges.</span>
+                        </li>
+
+                    </ul>
+
+                </div>
+
+            </div>
+
+
+            <div class="dash-actions">
+
+                <div class="dash-note">
+                    <i class="fa-solid fa-shield-halved"></i>
+                    Workspace access is restored after the fixed plan amount is confirmed.
+                </div>
+
+                <div class="dash-action-buttons">
+                    {% if workspace_owner %}
+                    <button
+                        type="button"
+                        class="dash-cta"
+                        id="dashboardConfigureModuleBtn"
+                        data-module-name="{{ selected_module.name if selected_module else '' }}"
+                        data-module-status="{{ selected_module.status if selected_module else '' }}"
+                        data-module-code="{{ selected_module.code if selected_module else '' }}"
+                        aria-label="View organization-wide billing plans"
+                        onclick="{% if billing_workspace.subscription_status == 'payment_required' %}openWorkspaceBillingPage(){% else %}openWorkspaceBilling(){% endif %}"
+                    >
+                        {% if billing_workspace.subscription_status == "payment_required" %}
+                        Review Payment
+                        {% else %}
+                        View workspace plans
+                        {% endif %}
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                    {% else %}
+                    <p class="dash-note">Workspace access has ended. Contact the workspace owner to restore it.</p>
+                    {% endif %}
+                </div>
+
+                <details class="workspace-billing-support-contact">
+                    <summary><i class="fa-solid fa-life-ring" aria-hidden="true"></i> Contact Support</summary>
+                    <p>Tell us briefly what happened with billing or workspace access. Your report will be saved for support staff.</p>
+                    <form data-billing-support-form>
+                        <label for="workspaceBillingSupportMessage">Message</label>
+                        <textarea id="workspaceBillingSupportMessage" name="message" rows="4" minlength="10" maxlength="3000" required placeholder="Describe the payment or access problem."></textarea>
+                        <button type="submit" class="dash-cta dash-cta-secondary">Send to Support</button>
+                        <p class="workspace-billing-support-feedback" role="status" aria-live="polite" hidden></p>
+                    </form>
+                </details>
+
+            </div>
+
+        </div>
+
+    </div>

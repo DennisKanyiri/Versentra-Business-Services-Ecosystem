@@ -1,0 +1,82 @@
+<section class="workspace-modules-page" id="workspaceModulesPage" data-module-monthly-price="{{ module_monthly_price }}">
+    <header class="workspace-modules-header">
+        <div>
+            <h1>Business modules</h1>
+            <p>Manage configured modules. Confirmed payments grant access only to the modules included in checkout.</p>
+        </div>
+        <span class="workspace-modules-save-status">Actions save immediately</span>
+    </header>
+
+    <div class="workspace-modules-notice" role="note">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+        <span>Each configured module remains in the billing record, including suspended modules. A confirmed payment is required for module access. Suspending preserves the module and its records; permanent removal deletes its records.</span>
+    </div>
+    <div class="workspace-modules-feedback" id="workspaceModulesFeedback" role="status" aria-live="polite" hidden></div>
+
+    <div class="workspace-modules-grid">
+        {% for module in modules %}
+        <article class="workspace-module-card{% if module.enabled %} is-enabled{% endif %}{% if not module.available %} is-unavailable{% endif %}">
+            <div class="workspace-module-card-top">
+                <span class="workspace-module-icon">
+                    <i class="fa-solid {{ module.icon }}" aria-hidden="true"></i>
+                </span>
+                {% if module.suspended %}
+                    <span class="workspace-module-status status-upcoming">Suspended</span>
+                {% elif module.enabled and module.accessible %}
+                    <span class="workspace-module-status status-enabled">Enabled</span>
+                {% elif module.enabled and module.paid %}
+                    <span class="workspace-module-status status-upcoming">Paid; workspace plan required</span>
+                {% elif module.enabled %}
+                    <span class="workspace-module-status status-upcoming">Enabled; payment required</span>
+                {% elif module.enrollment_status %}
+                    <span class="workspace-module-status status-upcoming">{{ module.enrollment_status }}</span>
+                {% elif module.available %}
+                    <span class="workspace-module-status status-available">Available</span>
+                {% else %}
+                    <span class="workspace-module-status status-upcoming">Coming soon</span>
+                {% endif %}
+            </div>
+
+            <h2>{{ module.name }}</h2>
+            <p>{{ module.description }}</p>
+
+            {% if module.paid_through %}
+            <p class="workspace-module-expiry">Module paid through {{ module.paid_through|replace("T", " ")|truncate(16, True, "") }} UTC</p>
+            {% endif %}
+
+            <div class="workspace-module-actions">
+                {% if module.enabled %}
+                    <button type="button" class="workspace-module-button button-muted" data-module-action="suspend" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-pause"></i> Suspend
+                    </button>
+                    <button type="button" class="workspace-module-button button-danger" data-module-action="delete" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-trash"></i> Remove permanently
+                    </button>
+                {% elif module.available %}
+                    {% if module.enrollment_status %}
+                    <button type="button" class="workspace-module-button button-primary" data-module-action="unsuspend" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-play"></i> Unsuspend
+                    </button>
+                    <button type="button" class="workspace-module-button button-danger" data-module-action="delete" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-trash"></i> Remove permanently
+                    </button>
+                    {% else %}
+                    <button type="button" class="workspace-module-button button-primary" data-module-action="add" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-plus"></i> Add to workspace
+                    </button>
+                    {% endif %}
+                {% else %}
+                    <button type="button" class="workspace-module-button button-unavailable" disabled>
+                        Not included in this release
+                    </button>
+                    {% if module.enrollment_status %}
+                    <button type="button" class="workspace-module-button button-danger" data-module-action="delete" data-module-id="{{ module.id }}" data-module-name="{{ module.name }}">
+                        <i class="fa-solid fa-trash"></i> Remove permanently
+                    </button>
+                    {% endif %}
+                {% endif %}
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+</section>

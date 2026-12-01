@@ -1,0 +1,413 @@
+<!--
+  UOMS — Users Management (login accounts + RBAC) — v2
+  Partial injected into the dashboard's #mainContent by loadPage(). No
+  <html>/<head>/<body>. All behaviour is in initializeUsers() below.
+
+  Login accounts, employee links, and role assignments are persisted.
+  Access is determined by the user's active roles, permission overrides,
+  module enrollment, and scopes.
+  Customer/supplier selections save pending business connections without
+  creating internal login accounts or invitation codes.
+-->
+<section id="usersPage" data-org-id="{{ organization.id if organization else '' }}" data-created-employee-id="{{ created_employee_id|default('', true) }}" data-created-person-type="{{ created_person_type|default('', true) }}" data-created-person-id="{{ created_person_id|default('', true) }}" data-created-customer-type="{{ created_customer_type|default('', true) }}" data-resume-wizard="{{ 'true' if resume_wizard else 'false' }}">
+
+  <div class="u-header">
+    <div>
+      <h1 class="u-title">Users</h1>
+      <p class="u-subtitle">Manage accounts that can access UOMS.</p>
+    </div>
+    <button type="button" class="u-btn u-btn-primary" data-action="open-add-user">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      Add User
+    </button>
+  </div>
+
+  <div class="u-toolbar">
+    <div class="u-search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input type="text" id="uSearchInput" placeholder="Search by name, email, phone…" aria-label="Search users">
+    </div>
+    <div class="u-filters">
+      <select id="uFilterStatus" class="u-select" aria-label="Filter by status"><option value="all">All statuses</option></select>
+      <select id="uFilterPersonType" class="u-select" aria-label="Filter by person type"><option value="all">All person types</option></select>
+      <select id="uFilterModule" class="u-select" aria-label="Filter by module"><option value="all">All modules</option></select>
+      <select id="uFilterAccessType" class="u-select" aria-label="Filter by access type"><option value="all">All access types</option></select>
+      <select id="uSort" class="u-select" aria-label="Sort by">
+        <option value="date_added">Newest first</option>
+        <option value="name">Name</option>
+        <option value="last_login">Last login</option>
+        <option value="status">Status</option>
+        <option value="person_type">Person type</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="uLoadingState" class="u-state" hidden><div class="u-spinner"></div><p>Loading users…</p></div>
+  <div id="uErrorState" class="u-state" hidden>
+    <p>Unable to load users.</p>
+    <button type="button" class="u-btn u-btn-secondary" data-action="retry-load">Try again</button>
+  </div>
+  <div id="uEmptyState" class="u-state" hidden>
+    <p>No users found.</p>
+    <p class="u-muted">Try changing your filters or add a new user.</p>
+  </div>
+
+  <div id="uUserList" class="u-user-list"></div>
+
+  <!-- ============================ USER DETAIL DRAWER ============================ -->
+  <div id="uDrawerOverlay" class="u-overlay" hidden></div>
+  <aside id="uUserDrawer" class="u-drawer" hidden aria-hidden="true" role="dialog" aria-label="User details">
+    <div class="u-drawer-header">
+      <div>
+        <h2 id="uDrawerName" class="u-drawer-name">—</h2>
+        <p id="uDrawerSub" class="u-muted">—</p>
+      </div>
+      <button type="button" class="u-icon-btn" data-action="close-drawer" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="u-drawer-actions">
+      <button type="button" class="u-btn u-btn-secondary" id="uSuspendBtn" data-action="toggle-suspend">Suspend</button>
+      <button type="button" class="u-btn u-btn-secondary" id="uDeactivateBtn" data-action="toggle-deactivate">Deactivate</button>
+      <button type="button" class="u-btn u-btn-danger" data-action="open-delete-confirm">Delete account</button>
+    </div>
+    <div id="uDrawerBody" class="u-drawer-body"></div>
+  </aside>
+
+  <!-- ============================ ADD USER WIZARD ============================ -->
+  <div id="uWizardOverlay" class="u-overlay" hidden></div>
+  <div id="uWizardModal" class="u-modal" hidden role="dialog" aria-label="Add user" aria-hidden="true">
+    <div class="u-modal-header">
+      <div>
+        <h2 id="uWizardTitle">Who is this user?</h2>
+        <p class="u-muted" id="uWizardStepLabel">Step 1 of 4</p>
+      </div>
+      <button type="button" class="u-icon-btn" data-action="close-wizard" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="u-modal-body" id="uWizardBody"></div>
+    <div class="u-modal-footer">
+      <button type="button" class="u-btn u-btn-secondary" id="uWizardBackBtn" data-action="wizard-back">Back</button>
+      <button type="button" class="u-btn u-btn-primary" id="uWizardNextBtn" data-action="wizard-next">Next</button>
+    </div>
+  </div>
+
+  <!-- ============================ SCOPE MODAL ============================ -->
+  <!-- Shared by the wizard's Access step and the drawer's "Manage access" ->
+       "+ Add role in another module" action. -->
+  <div id="uScopeOverlay" class="u-overlay" hidden></div>
+  <div id="uScopeModal" class="u-modal" hidden role="dialog" aria-label="Choose scope" aria-hidden="true">
+    <div class="u-modal-header">
+      <h2>Where should this access apply?</h2>
+      <button type="button" class="u-icon-btn" data-action="close-scope" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="u-modal-body">
+      <div class="u-toggle-row">
+        <button type="button" class="u-toggle-btn" data-scope-choice="organization">Whole organization</button>
+        <button type="button" class="u-toggle-btn" data-scope-choice="resource">Choose modules and operating units</button>
+      </div>
+      <p class="u-muted" style="margin:8px 0 12px;">Choose multiple units within a module, or leave its units unchecked to apply a role to every unit in that module. Configure roles and permissions separately for each module.</p>
+      <div id="uScopeModulesNote" class="u-muted" style="margin-bottom:8px;" hidden></div>
+      <div id="uScopeModulesArea" hidden></div>
+    </div>
+    <div class="u-modal-footer">
+      <button type="button" class="u-btn u-btn-secondary" data-action="close-scope">Cancel</button>
+      <button type="button" class="u-btn u-btn-primary" data-action="apply-scope">Apply</button>
+    </div>
+  </div>
+
+  <!-- ============================ ROLE OVERRIDE MODAL ============================ -->
+  <div id="uRoleOverrideOverlay" class="u-overlay" hidden></div>
+  <div id="uRoleOverrideModal" class="u-modal" hidden role="dialog" aria-label="Role permissions" aria-hidden="true">
+    <div class="u-modal-header">
+      <div>
+        <h2 id="uRoleOverrideTitle">Role permissions</h2>
+        <p class="u-muted" id="uRoleOverrideContext">—</p>
+      </div>
+      <button type="button" class="u-icon-btn" data-action="close-role-override" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="u-modal-body">
+      <label class="u-field" style="flex-direction:row; align-items:center; gap:8px;">
+        <input type="checkbox" id="uRoleOverrideAssign" style="width:auto;">
+        <span>Assign this role in this scope</span>
+      </label>
+      <p class="u-muted" style="margin-bottom:10px;">Checked = granted. Unchecking a role's default permission denies it specifically for this assignment; checking an extra one grants it.</p>
+      <div id="uRoleOverrideChecklist" class="u-permission-checklist" style="max-height:360px;"></div>
+    </div>
+    <div class="u-modal-footer">
+      <button type="button" class="u-btn u-btn-secondary" data-action="close-role-override">Cancel</button>
+      <button type="button" class="u-btn u-btn-primary" data-action="save-role-override">Save</button>
+    </div>
+  </div>
+
+  <!-- ============================ MANAGE ACCESS MODAL (existing employee, live) ============================ -->
+  <div id="uManageAccessOverlay" class="u-overlay" hidden></div>
+  <div id="uManageAccessModal" class="u-modal" hidden role="dialog" aria-label="Manage access" aria-hidden="true">
+    <div class="u-modal-header">
+      <div>
+        <h2>Manage access</h2>
+        <p class="u-muted" id="uManageAccessSub">—</p>
+      </div>
+      <button type="button" class="u-icon-btn" data-action="close-manage-access" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <div class="u-modal-body">
+      <div id="uManageAccessTree"></div>
+      <button type="button" class="u-btn u-btn-secondary" style="margin-top:12px;" data-action="add-role-another-module">+ Add role in another module</button>
+    </div>
+    <div class="u-modal-footer">
+      <button type="button" class="u-btn u-btn-primary" data-action="close-manage-access">Done</button>
+    </div>
+  </div>
+
+  <!-- ============================ CUSTOM ROLE MODAL ============================ -->
+  <div id="uCustomRoleOverlay" class="u-overlay" hidden></div>
+  <div id="uCustomRoleModal" class="u-modal u-modal-sm" hidden role="dialog" aria-label="Create custom role" aria-hidden="true">
+    <div class="u-modal-header">
+      <h2>Create custom role</h2>
+      <button type="button" class="u-icon-btn" data-action="close-custom-role" aria-label="Close">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+    <form id="uCustomRoleForm" class="u-modal-body">
+      <label class="u-field"><span>Role name *</span><input type="text" id="uCustomRoleName" required></label>
+      <label class="u-field"><span>Description</span><textarea id="uCustomRoleDescription" rows="2"></textarea></label>
+      <label class="u-field"><span>Module (optional — leave blank for an org-wide role)</span>
+        <select id="uCustomRoleModule"><option value="">— Organization-wide —</option></select>
+      </label>
+      <div class="u-field">
+        <span>Permissions</span>
+        <div id="uCustomRolePermissions" class="u-permission-checklist"></div>
+      </div>
+      <div class="u-modal-footer" style="padding:14px 0 0;">
+        <button type="button" class="u-btn u-btn-secondary" data-action="close-custom-role">Cancel</button>
+        <button type="submit" class="u-btn u-btn-primary">Create role</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- ============================ CONFIRM DIALOG ============================ -->
+  <div id="uConfirmOverlay" class="u-overlay" hidden></div>
+  <div id="uConfirmModal" class="u-modal u-modal-sm" hidden role="alertdialog" aria-label="Confirm" aria-hidden="true">
+    <div class="u-modal-body">
+      <h2 id="uConfirmTitle">Delete this account?</h2>
+      <p id="uConfirmBody" class="u-muted">—</p>
+    </div>
+    <div class="u-modal-footer">
+      <button type="button" class="u-btn u-btn-secondary" data-action="cancel-confirm">Cancel</button>
+      <button type="button" class="u-btn u-btn-danger" id="uConfirmActionBtn">Confirm</button>
+    </div>
+  </div>
+
+  <div id="uToast" class="u-toast" hidden></div>
+
+</section>
+
+<style>
+  #usersPage {
+    --u-bg: #f7f8fa; --u-surface: #ffffff; --u-border: #e5e7eb; --u-text: #111827; --u-muted: #6b7280;
+    --u-primary: #4338ca; --u-primary-dark: #372aa8; --u-primary-soft: #eef2ff;
+    --u-danger: #dc2626; --u-warning: #d97706; --u-success: #16a34a;
+    --u-radius: 8px; --u-radius-lg: 12px;
+    --u-shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --u-shadow-lg: 0 10px 30px rgba(16,24,40,.14);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    color: var(--u-text); 
+    /*max-width: 1180px; */
+    margin: 0 auto; 
+    /*padding: 24px 20px 80px;*/
+  }
+
+  #usersPage *, #usersPage *::before, #usersPage *::after { box-sizing: border-box; }
+
+  @keyframes uFadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes uSlideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes uSpin { to { transform: rotate(360deg); } }
+
+  .u-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .u-title { font-size: 24px; font-weight: 700; margin: 0 0 4px; letter-spacing: -0.02em; }
+  .u-subtitle { margin: 0; color: var(--u-muted); font-size: 14px; }
+
+  .u-btn { display: inline-flex; align-items: center; gap: 6px; justify-content: center; border-radius: var(--u-radius); border: 1px solid transparent; cursor: pointer; font-size: 13.5px; font-weight: 600; padding: 8px 14px; white-space: nowrap; transition: background-color .15s ease, border-color .15s ease; }
+  .u-btn:focus-visible { outline: 2px solid var(--u-primary); outline-offset: 2px; }
+  .u-btn-primary { background: var(--u-primary); color: #fff; }
+  .u-btn-primary:hover { background: var(--u-primary-dark); }
+  .u-btn-primary:disabled { opacity: .55; cursor: default; }
+  .u-btn-secondary { background: #fff; color: var(--u-text); border-color: var(--u-border); }
+  .u-btn-secondary:hover { background: #f9fafb; }
+  .u-btn-danger { background: var(--u-danger); color: #fff; }
+  .u-btn-danger:hover { background: #b91c1c; }
+  .u-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--u-muted); cursor: pointer; }
+  .u-icon-btn:hover { background: #f3f4f6; color: var(--u-text); }
+  .u-icon-btn:focus-visible { outline: 2px solid var(--u-primary); outline-offset: 2px; }
+
+  .u-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+  .u-search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; background: var(--u-surface); border: 1px solid var(--u-border); border-radius: var(--u-radius); padding: 8px 10px; color: var(--u-muted); }
+  .u-search:focus-within { border-color: var(--u-primary); box-shadow: 0 0 0 3px var(--u-primary-soft); }
+  .u-search input { border: none; outline: none; flex: 1; font-size: 13.5px; background: transparent; color: var(--u-text); }
+  .u-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .u-select { appearance: none; -webkit-appearance: none; background: var(--u-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%236b7280'/%3E%3C/svg%3E") no-repeat right 10px center; border: 1px solid var(--u-border); border-radius: var(--u-radius); padding: 7px 28px 7px 10px; font-size: 13px; color: var(--u-text); cursor: pointer; }
+
+  .u-state { text-align: center; padding: 50px 20px; color: var(--u-muted); }
+  .u-muted { color: var(--u-muted); font-size: 13px; }
+  .u-spinner { width: 24px; height: 24px; margin: 0 auto 12px; border-radius: 50%; border: 3px solid var(--u-border); border-top-color: var(--u-primary); animation: uSpin .7s linear infinite; }
+
+  .u-user-list { display: flex; flex-direction: column; gap: 8px; }
+  .u-user-row { display: flex; align-items: center; gap: 14px; background: var(--u-surface); border: 1px solid var(--u-border); border-radius: var(--u-radius-lg); padding: 11px 14px; cursor: pointer; box-shadow: var(--u-shadow); transition: box-shadow .15s ease, border-color .15s ease; }
+  .u-user-row:hover { border-color: #d1d5db; box-shadow: var(--u-shadow-lg); }
+  .u-user-row-owner { border-color: #d6a52c; border-left: 5px solid #c58a08; background: linear-gradient(100deg, #fff9e8 0%, #fff 54%); }
+  .u-user-row-owner:hover { border-color: #b77908; box-shadow: 0 5px 18px rgba(146, 96, 0, .16); }
+  .u-user-row:focus-visible { outline: 2px solid var(--u-primary); outline-offset: 2px; }
+  .u-avatar { flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--u-primary-soft); color: var(--u-primary-dark); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+  .u-avatar-owner { background: #f5d77f; color: #684500; box-shadow: 0 0 0 3px #fff1c2; }
+  .u-row-main { flex: 1; min-width: 0; }
+  .u-row-name { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .u-owner-badge { display: inline-flex; align-items: center; gap: 4px; background: #714d00; color: #fff8df; border-radius: 999px; padding: 3px 9px; font-size: 10px; font-weight: 750; letter-spacing: .025em; }
+  .u-owner-badge::before { content: "★"; color: #ffda70; }
+  .u-row-meta { font-size: 12.5px; color: var(--u-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .u-row-contact { display: none; font-size: 12px; color: var(--u-muted); text-align: right; min-width: 160px; }
+  .u-row-tags { display: flex; gap: 6px; flex-shrink: 0; }
+  @media (min-width: 760px) { .u-row-contact { display: block; } }
+
+  .u-badge { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 650; border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .u-badge-neutral { background: #f3f4f6; color: #374151; }
+  .u-badge-good { background: #ecfdf5; color: #047857; }
+  .u-badge-warn { background: #fffbeb; color: #b45309; }
+  .u-badge-danger { background: #fef2f2; color: #b91c1c; }
+  .u-badge-info { background: #eef2ff; color: #3730a3; }
+  .u-drawer-actions .u-btn:disabled { cursor: not-allowed; opacity: .48; filter: grayscale(.35); }
+  .u-owner-notice { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 20px; padding: 14px 15px; border: 1px solid #d6a52c; border-left: 5px solid #c58a08; border-radius: var(--u-radius); background: linear-gradient(110deg, #fff6d8, #fffdf6); color: #593f07; box-shadow: 0 3px 12px rgba(146, 96, 0, .09); }
+  .u-owner-notice-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; background: #f5d77f; color: #684500; font-size: 17px; }
+  .u-owner-notice strong { display: block; margin: 1px 0 4px; font-size: 14px; font-weight: 750; }
+  .u-owner-notice p { margin: 0; color: #6a5018; font-size: 12.5px; line-height: 1.5; }
+
+  .u-overlay { position: fixed; inset: 0; background: rgba(17,24,39,.45); z-index: 60; animation: uFadeIn .15s ease; }
+  .u-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 92vw; background: var(--u-surface); z-index: 61; box-shadow: -12px 0 40px rgba(0,0,0,.18); display: flex; flex-direction: column; animation: uSlideUp .2s ease; overflow: hidden; }
+  .u-drawer-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 18px 18px 10px; border-bottom: 1px solid var(--u-border); }
+  .u-drawer-name { margin: 0; font-size: 17px; font-weight: 700; }
+  .u-drawer-actions { display: flex; gap: 8px; padding: 12px 18px; border-bottom: 1px solid var(--u-border); flex-wrap: wrap; }
+  .u-drawer-body { padding: 16px 18px 40px; overflow-y: auto; flex: 1; }
+
+  .u-modal { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 640px; max-width: 94vw; max-height: 88vh; background: var(--u-surface); border-radius: var(--u-radius-lg); z-index: 62; box-shadow: var(--u-shadow-lg); display: flex; flex-direction: column; animation: uSlideUp .18s ease; overflow: hidden; }
+  .u-modal-sm { width: 460px; }
+  .u-modal-header { display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 18px; border-bottom: 1px solid var(--u-border); }
+  .u-modal-header h2 { margin: 0; font-size: 16px; font-weight: 700; }
+  .u-modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+  .u-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--u-border); }
+
+  .u-section { margin-bottom: 20px; }
+  .u-section-title { font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--u-muted); font-weight: 700; margin: 0 0 8px; }
+  .u-dl { border: 1px solid var(--u-border); border-radius: var(--u-radius); overflow: hidden; }
+  .u-dl-row { display: grid; grid-template-columns: 42% 58%; padding: 8px 11px; font-size: 13px; border-bottom: 1px solid var(--u-border); }
+  .u-dl-row:last-child { border-bottom: none; }
+  .u-dl-row:nth-child(odd) { background: #fafafa; }
+  .u-dl-label { color: var(--u-muted); }
+  .u-dl-value { font-weight: 550; text-align: right; word-break: break-word; }
+
+  .u-role-chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+  .u-role-chip { display: inline-flex; align-items: center; gap: 6px; background: #f3f4f6; border-radius: 999px; padding: 4px 10px; font-size: 12.5px; }
+
+  .u-fieldset { border: none; padding: 0; margin: 0 0 16px; }
+  .u-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 11px; font-size: 12.5px; color: var(--u-muted); }
+  .u-field-row { display: flex; gap: 10px; }
+  .u-field-row .u-field { flex: 1; min-width: 0; }
+  .u-field input, .u-field select, .u-field textarea { border: 1px solid var(--u-border); border-radius: 8px; padding: 8px 10px; font-size: 13.5px; color: var(--u-text); background: #fff; font-family: inherit; }
+  .u-field input:focus, .u-field select:focus, .u-field textarea:focus { outline: none; border-color: var(--u-primary); box-shadow: 0 0 0 3px var(--u-primary-soft); }
+
+  .u-choice-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .u-choice-card { border: 1px solid var(--u-border); border-radius: var(--u-radius-lg); padding: 14px; cursor: pointer; text-align: left; background: #fff; transition: border-color .15s ease, background-color .15s ease; }
+  .u-choice-card:hover { border-color: #c7c9f5; }
+  .u-choice-card.selected { border-color: var(--u-primary); background: var(--u-primary-soft); }
+  .u-choice-card .name { font-weight: 650; font-size: 14px; margin-bottom: 4px; }
+  .u-choice-card .desc { font-size: 12px; color: var(--u-muted); }
+
+  .u-toggle-row { display: flex; gap: 8px; margin-bottom: 14px; }
+  .u-toggle-btn { flex: 1; border: 1px solid var(--u-border); background: #fff; border-radius: var(--u-radius); padding: 9px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .u-toggle-btn.active { border-color: var(--u-primary); background: var(--u-primary-soft); color: var(--u-primary-dark); }
+
+  .u-person-pick-row { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--u-border); border-radius: var(--u-radius); padding: 9px 11px; margin-bottom: 6px; cursor: pointer; }
+  .u-person-pick-row:hover { border-color: #c7c9f5; }
+  .u-person-pick-row.selected { border-color: var(--u-primary); background: var(--u-primary-soft); }
+
+  .u-permission-checklist { max-height: 220px; overflow-y: auto; border: 1px solid var(--u-border); border-radius: var(--u-radius); padding: 8px 10px; }
+  .u-permission-checklist label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 4px 0; }
+  .u-permission-checklist .u-permission-children { margin: 2px 0 6px 18px; padding-left: 12px; border-left: 2px solid var(--u-border); }
+  .u-permission-checklist .u-permission-children[hidden] { display: none !important; }
+  .u-permission-checklist input:disabled { cursor: not-allowed; }
+  .u-module-group-title { font-size: 11px; text-transform: uppercase; color: var(--u-muted); font-weight: 700; margin: 8px 0 2px; }
+
+  .u-notice { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 9px 11px; font-size: 12px; margin-bottom: 12px; }
+
+  .u-toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: #111827; color: #fff; padding: 9px 16px; border-radius: 999px; font-size: 13px; z-index: 80; box-shadow: var(--u-shadow-lg); animation: uSlideUp .2s ease; }
+  .u-toast.u-toast-error { background: var(--u-danger); }
+  .u-toast.u-toast-success { background: var(--u-success); }
+
+  /* ---------------- Access scope summary + accordion tree ---------------- */
+  .u-scope-summary { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--u-border); border-radius: var(--u-radius); padding: 10px 12px; margin-bottom: 14px; background: #fafafa; }
+  .u-scope-summary .txt { font-size: 13px; }
+  .u-scope-summary .txt b { font-weight: 650; }
+
+  .u-tree { border: 1px solid var(--u-border); border-radius: var(--u-radius); overflow: hidden; }
+  .u-tree-node { border-bottom: 1px solid var(--u-border); }
+  .u-tree-node:last-child { border-bottom: none; }
+  .u-tree-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; background: #fff; user-select: none; }
+  .u-tree-header:hover { background: #f9fafb; }
+  .u-tree-caret { display: inline-block; width: 14px; color: var(--u-muted); font-size: 11px; transition: transform .12s ease; flex-shrink: 0; }
+  .u-tree-caret.open { transform: rotate(90deg); }
+  .u-tree-label { font-weight: 650; font-size: 13.5px; }
+  .u-tree-sub { font-size: 11.5px; color: var(--u-muted); margin-left: auto; }
+  .u-tree-children { padding: 2px 0 6px 30px; background: #fcfcfd; }
+  .u-tree-children.u-tree-children-indent { padding-left: 46px; }
+  .u-tree-branch > .u-tree-header { background: #fcfcfd; }
+
+  .u-tree-role-row { display: flex; align-items: center; gap: 9px; padding: 6px 12px 6px 0; font-size: 13px; }
+  .u-tree-role-row input[type="checkbox"] { flex-shrink: 0; }
+  .u-tree-role-name { font-weight: 600; cursor: pointer; }
+  .u-tree-role-name:hover { text-decoration: underline; color: var(--u-primary); }
+  .u-tree-role-desc { color: var(--u-muted); font-size: 11.5px; flex: 1; }
+  .u-override-badge { font-size: 10px; font-weight: 700; background: var(--u-primary-soft); color: var(--u-primary-dark); border-radius: 999px; padding: 2px 7px; flex-shrink: 0; }
+
+  .u-module-pick-card { border: 1px solid var(--u-border); border-radius: var(--u-radius); margin-bottom: 8px; overflow: hidden; }
+  .u-module-pick-header { display: flex; align-items: center; gap: 9px; padding: 10px 12px; background: #fff; }
+  .u-module-pick-branches { padding: 8px 12px 10px 34px; background: #fafafa; border-top: 1px dashed var(--u-border); }
+  .u-module-pick-branches label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 3px 0; }
+
+  .u-overlay,
+  .u-drawer,
+  .u-modal {
+      display: none;
+  }
+
+  .u-overlay:not([hidden]) {
+      display: block;
+  }
+
+  .u-drawer:not([hidden]) {
+      display: flex;
+  }
+
+  .u-modal:not([hidden]) {
+      display: flex;
+  }
+
+  @media (max-width: 640px) {
+    #usersPage { padding: 16px 12px 90px; }
+    .u-header { flex-direction: column; }
+    .u-btn-primary { width: 100%; }
+    .u-toolbar { flex-direction: column; align-items: stretch; }
+    .u-filters { overflow-x: auto; flex-wrap: nowrap; }
+    .u-drawer { width: 100vw; max-width: 100vw; }
+    .u-modal { width: 100vw; max-width: 100vw; max-height: 100vh; height: 100vh; border-radius: 0; top: 0; left: 0; transform: none; }
+    .u-dl-row { grid-template-columns: 1fr; gap: 2px; }
+    .u-dl-value { text-align: left; }
+    .u-choice-grid { grid-template-columns: 1fr; }
+    .u-field-row { flex-direction: column; gap: 0; }
+    .u-tree-children, .u-tree-children.u-tree-children-indent { padding-left: 16px; }
+  }
+</style>

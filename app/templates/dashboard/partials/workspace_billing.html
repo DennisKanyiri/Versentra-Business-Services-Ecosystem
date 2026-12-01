@@ -1,0 +1,220 @@
+<section class="workspace-billing-page" id="workspaceBillingPage" data-billing-interval="{{ billing_interval }}" data-workspace-interval="{{ billing_state.get('billing_interval', 'monthly') if billing_state else 'monthly' }}" data-workspace-end="{{ billing_deadline }}">
+    <div id="workspaceBillingOverview">
+        <header class="workspace-billing-header">
+            <div>
+                {% if billing_expired %}
+                <button type="button" class="workspace-billing-back" data-billing-return-lockout>
+                    <i class="fa-solid fa-arrow-left"></i> Back to workspace access
+                </button>
+                {% endif %}
+                <h1>{% if billing_expired %}Restore workspace access{% else %}Billing &amp; subscription{% endif %}</h1>
+                {% if billing_expired %}
+                <p>Workspace access has ended. Select a fixed monthly or yearly plan and confirm payment through M-PESA to restore {{ billing_organization_name }}.</p>
+                {% else %}
+                <p>Choose a fixed monthly or yearly workspace plan. Optional module access is charged only for the time not already covered by the workspace.</p>
+                {% endif %}
+            </div>
+            <div class="workspace-billing-header-actions">
+                {% if billing_can_manage %}
+                <button type="button" class="workspace-billing-button button-muted" data-billing-open-history>
+                    <i class="fa-solid fa-receipt"></i> Billing history
+                </button>
+                {% endif %}
+                {% if billing_is_support_staff %}
+                <a class="workspace-billing-button button-muted" href="{{ url_for('billing.support_queue') }}" target="_blank" rel="noopener">
+                    <i class="fa-solid fa-life-ring"></i> Support queue
+                </a>
+                {% endif %}
+            </div>
+        </header>
+
+        <div class="workspace-billing-grid">
+            <article class="workspace-billing-card workspace-billing-status">
+                <div class="workspace-billing-card-heading">
+                    <div>
+                        <p class="workspace-billing-eyebrow">Current workspace plan</p>
+                        <h2>{{ billing_plan.name if billing_plan else billing_state.plan_name if billing_state else "No plan selected" }}</h2>
+                    </div>
+                    <span class="workspace-billing-badge status-{{ billing_status|replace('_', '-') }}">
+                        {% if billing_status == "active" %}Active{% elif billing_status == "trial" %}Free trial{% elif billing_status == "payment_required" %}Payment required{% else %}Not selected{% endif %}
+                    </span>
+                </div>
+
+                {% if billing_state %}
+                <p class="workspace-billing-interval">{{ billing_interval|capitalize }} workspace billing</p>
+                {% if billing_deadline %}
+                <div class="workspace-billing-countdown" id="workspaceBillingPageCountdown" data-countdown-end="{{ billing_deadline }}">
+                    <span>Time remaining</span>
+                    <strong id="workspaceBillingPageCountdownValue">Calculating...</strong>
+                </div>
+                <p class="workspace-billing-deadline">Workspace plan access ends {{ billing_deadline|replace("T", " ")|truncate(16, True, "") }} UTC.</p>
+                {% endif %}
+                {% if billing_plan %}
+                <div class="workspace-billing-price">
+                    <span>Workspace renewal rate</span>
+                    <strong>KSh {{ "{:,.2f}".format(billing_plan.prices[billing_interval].total) }}</strong>
+                    <small>fixed workspace rate per {{ "month" if billing_interval == "monthly" else "year" }}. Module access is quoted separately.</small>
+                </div>
+                {% endif %}
+                {% else %}
+                <p class="workspace-billing-copy">Choose a plan to start the workspace's free calendar month. Existing module configuration is preserved.</p>
+                {% endif %}
+
+                {% if billing_can_manage %}
+                <div class="workspace-billing-actions">
+                    <button type="button" class="workspace-billing-button button-primary" id="workspaceBillingPlanButton">
+                        <i class="fa-solid fa-list-check"></i>
+                        {{ "Choose workspace plan" if not billing_state else "Manage plan" }}
+                    </button>
+                </div>
+                {% endif %}
+            </article>
+
+            <article class="workspace-billing-card workspace-billing-pay">
+                <p class="workspace-billing-eyebrow">M-PESA checkout</p>
+                <h2>Review payment</h2>
+                {% if billing_state and billing_plan and billing_can_manage %}
+                <p class="workspace-billing-copy">Choose a monthly or yearly period. The amount is calculated from the selected workspace plan and any module access you select.</p>
+                <button type="button" class="workspace-billing-button button-primary" id="workspaceBillingOpenPayment">
+                    <i class="fa-solid fa-credit-card"></i> Review Payment
+                </button>
+                {% elif billing_state and billing_plan %}
+                <p class="workspace-billing-copy">Billing information is available to workspace members. Only the workspace owner can submit a payment.</p>
+                {% else %}
+                <p class="workspace-billing-copy">Choose a workspace plan before reviewing a payment.</p>
+                {% endif %}
+            </article>
+        </div>
+
+        {% if billing_notifications and billing_can_manage %}
+        <aside class="workspace-billing-notifications" aria-label="Owner billing notifications">
+            <h2><i class="fa-solid fa-bell"></i> Owner notifications</h2>
+            {% for notification in billing_notifications[:5] %}
+            <p>{{ notification.message }} <time>{{ notification.created_at|replace("T", " ")|truncate(16, True, "") }}</time></p>
+            {% endfor %}
+        </aside>
+        {% endif %}
+    </div>
+
+    {% if billing_can_manage %}
+    <article class="workspace-billing-card workspace-billing-history" id="workspaceBillingHistory" hidden>
+        <header class="workspace-billing-history-header">
+            <div>
+                <p class="workspace-billing-eyebrow">Workspace records</p>
+                <h2>Billing history</h2>
+                <span>Visible only to the initial workspace owner</span>
+            </div>
+            <button type="button" class="workspace-billing-back" data-billing-back-overview>
+                <i class="fa-solid fa-arrow-left"></i> Back to billing
+            </button>
+        </header>
+        {% if billing_payments %}
+        <div class="workspace-billing-table-wrap">
+            <table class="workspace-billing-table">
+                <thead><tr><th>Date</th><th>Plan and modules</th><th>Amount</th><th>Access granted</th><th>Reference</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for payment in billing_payments %}
+                    <tr>
+                        <td>{{ payment.confirmed_at|replace("T", " ")|truncate(16, True, "") }}</td>
+                        <td>{{ payment.plan_name }} - {{ (payment.module_names or [])|join(", ") }}{% if payment.workspace_grant %}; workspace plan{% endif %}</td>
+                        <td>KSh {{ payment.amount }}</td>
+                        <td>{{ payment.access_summary or "{}d {}h".format(payment.credited_seconds // 86400, (payment.credited_seconds % 86400) // 3600) }}</td>
+                        <td>{{ payment.reference }}</td>
+                        <td><span class="workspace-billing-badge status-active">{{ payment.status|capitalize }}</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="workspace-billing-empty">No payments have been recorded for this workspace.</p>
+        {% endif %}
+        {% if billing_history %}
+        <details class="workspace-billing-plan-history">
+            <summary>Previous plan and workspace configuration</summary>
+            <ul>
+                {% for item in billing_history %}
+                <li>{{ item.plan_name or item.plan_key or "Workspace plan" }} - {{ item.change_type or "Plan period" }} - {{ item.ended_at or item.confirmed_at or "" }}</li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    </article>
+    {% endif %}
+
+    {% if billing_state and billing_plan and billing_can_manage %}
+    <dialog class="workspace-billing-dialog" id="workspaceBillingPaymentDialog" aria-labelledby="workspaceBillingPaymentTitle">
+        <header class="workspace-billing-dialog-header">
+            <div>
+                <p class="workspace-billing-eyebrow">M-PESA checkout</p>
+                <h2 id="workspaceBillingPaymentTitle">Review Payment</h2>
+            </div>
+            <button type="button" class="workspace-billing-dialog-close" data-billing-dialog-close aria-label="Close payment dialog">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+        <p class="workspace-billing-copy">Select monthly or yearly billing. The exact amount is calculated from the workspace plan and remaining workspace term. Partial and extra payments are not accepted.</p>
+        <form id="workspaceBillingPaymentForm">
+            <section class="workspace-billing-checkout-items" aria-label="Payment items">
+                <h3>Billing period</h3>
+                <fieldset class="workspace-billing-interval-choice">
+                    <legend>Choose a fixed payment period</legend>
+                    <label><input type="radio" name="billing_interval" value="monthly" {% if billing_interval == "monthly" %}checked{% endif %}> Monthly</label>
+                    <label><input type="radio" name="billing_interval" value="yearly" {% if billing_interval == "yearly" %}checked{% endif %}> Yearly <small>10 months' rate for 12 months</small></label>
+                </fieldset>
+                <small class="workspace-billing-period-note">Module-only payments follow the workspace's current billing period. Include the workspace plan to choose a different period.</small>
+                <h3>Workspace and optional module access</h3>
+                <label class="workspace-billing-checkout-item">
+                    <input type="checkbox" id="workspaceBillingIncludePlan" name="include_plan" value="true"
+                        data-required="{{ 'true' if billing_base_charge_required else 'false' }}"
+                        {% if billing_base_charge_required %}checked disabled{% endif %}>
+                    <span>
+                        <strong>Workspace plan</strong>
+                    <small>{% if billing_base_charge_required %}Required to restore workspace access{% else %}Optional; extends workspace services for the selected period{% endif %}</small>
+                    </span>
+                <span class="workspace-billing-item-price" data-plan-price>KSh {{ "{:,.2f}".format((billing_plan_charges[billing_interval])|float) }}</span>
+                </label>
+                {% for module in billing_modules_data %}
+                <label class="workspace-billing-checkout-item {% if not module.selectable %}is-unavailable{% endif %}">
+                    <input type="checkbox" class="workspaceBillingModuleChoice" value="{{ module.id }}"
+                        data-name="{{ module.name }}"
+                        data-selectable="{{ 'true' if module.selectable else 'false' }}"
+                        data-paid-through="{{ module.paid_through or '' }}"
+                        {% if not module.selectable or (module.paid and module.paid_through and billing_deadline and module.paid_through >= billing_deadline) and not billing_base_charge_required %}disabled{% endif %}>
+                    <span>
+                        <strong>{{ module.name }}</strong>
+                        <small>{% if module.suspended %}Suspended; restore the module in workspace settings first{% elif not module.platform_available %}Unavailable in this release{% else %}KSh {{ "{:,.2f}".format(module.monthly_charge) }} monthly rate; billed only for uncovered time through the workspace end date{% endif %}</small>
+                    </span>
+                    <span class="workspace-billing-item-price" data-module-price>KSh 0.00</span>
+                </label>
+                {% endfor %}
+            </section>
+            <section class="workspace-billing-quote" aria-live="polite">
+                <p><span>Selected billing items</span><strong id="workspaceBillingSelectedItems">None</strong></p>
+                <p><span>Amount due for selected items</span><strong id="workspaceBillingQuoteAmount">KSh 0.00</strong></p>
+            </section>
+
+            <fieldset class="workspace-billing-phone-choice">
+                <legend>M-PESA phone number</legend>
+                {% if billing_owner_phone %}
+                <label><input type="radio" name="billing_phone_choice" value="registered" checked> Use registered number <strong>{{ billing_owner_phone }}</strong></label>
+                {% endif %}
+                <label><input type="radio" name="billing_phone_choice" value="other" {% if not billing_owner_phone %}checked{% endif %}> Use another number</label>
+                <input type="tel" id="workspaceBillingAlternatePhone" name="alternate_phone" autocomplete="tel" inputmode="tel" placeholder="e.g. +254712345678" pattern="^\+?[0-9][0-9\s().-]{5,18}$" maxlength="24" {% if billing_owner_phone %}hidden{% else %}required{% endif %}>
+                {% if not billing_owner_phone %}<small>No registered phone number is available on the owner profile.</small>{% endif %}
+            </fieldset>
+
+            <label for="workspaceBillingAmount">Exact amount due (KES)</label>
+            <div class="workspace-billing-amount">
+                <span>KSh</span>
+                <input type="text" id="workspaceBillingAmount" value="" readonly aria-readonly="true" placeholder="Select a billing item">
+            </div>
+            <small>The server calculates this fixed amount. Access changes only after M-PESA confirms payment.</small>
+            <button type="submit" class="workspace-billing-button button-primary" id="workspaceBillingPayButton">
+                <i class="fa-solid fa-mobile-screen-button"></i> Pay with M-PESA
+            </button>
+            <p class="workspace-billing-feedback" id="workspaceBillingFeedback" role="status" aria-live="polite" hidden></p>
+        </form>
+    </dialog>
+    {% endif %}
+</section>

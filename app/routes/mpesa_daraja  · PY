@@ -1,0 +1,154 @@
+"""Safaricom Daraja M-PESA Express (STK Push) client.
+
+Callback security facts (secondary sources; official portal docs are gated and
+were not retrievable): Daraja callbacks carry NO cryptographic signature. This
+package therefore uses compensating checks: secret callback path token,
+optional source-IP allowlist, CheckoutRequestID binding to a persisted attempt,
+amount match, and an authenticated server-side STK Query before posting."""
+import base64
+import threading
+import time
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+
+from app.integrations import config
+from app.integrations.config import cfg, cfg_int
+from app.integrations.errors import ProviderError, ProviderNotConfigured
+from app.integrations.http import request_json
+
+# ASSUMPTION A4: Daraja field length limits; verify against the Daraja portal.
+ACCOUNT_REF_MAX = 12
+DESC_MAX = 13
+EAT = timezone(timedelta(hours=3))
+_token = {"value": None, "expires": 0.0}
+_lock = threading.Lock()
+
+
+def base_url():
+    return "https://api.safaricom.co.ke" if cfg("DARAJA_ENV", "sandbox") == "production" else "https://sandbox.safaricom.co.ke"
+
+
+def callback_url():
+    return f"{cfg('PUBLIC_BASE_URL').rstrip('/')}/api/v1/integrations/daraja/stk/callback/{cfg('DARAJA_CALLBACK_TOKEN')}"
+
+
+def _timeout():
+    return cfg_int("PROVIDER_READ_TIMEOUT", 15)
+
+
+def get_access_token():
+    if not config.daraja_enabled():
+        raise ProviderNotConfigured("daraja")
+    with _lock:
+        if _token["value"] and time.time() < _token["expires"]:
+            return _token["value"]
+    _, data = request_json(
+        "GET", f"{base_url()}/oauth/v1/generate?grant_type=client_credentials",
+        auth=(cfg("DARAJA_CONSUMER_KEY"), cfg("DARAJA_CONSUMER_SECRET")),
+        provider="daraja-oauth", read_timeout=_timeout(),
+    )
+    if not data or "access_token" not in data:
+        raise ProviderError("daraja oauth returned an unexpected response")
+    with _lock:
+        _token["value"] = data["access_token"]
+        _token["expires"] = time.time() + max(int(data.get("expires_in", 3599)) - 60, 30)
+    return data["access_token"]
+
+
+def _password(timestamp):
+    raw = f"{cfg('DARAJA_SHORTCODE')}{cfg('DARAJA_PASSKEY')}{timestamp}"
+    return base64.b64encode(raw.encode()).decode()
+
+
+def _auth_headers():
+    return {"Authorization": f"Bearer {get_access_token()}"}
+
+
+@dataclass(frozen=True)
+class StkPushResult:
+    merchant_request_id: str
+    checkout_request_id: str
+    customer_message: str
+
+
+def stk_push(*, msisdn, amount_whole, account_reference, description):
+    ts = datetime.now(EAT).strftime("%Y%m%d%H%M%S")
+    body = {
+        "BusinessShortCode": cfg("DARAJA_SHORTCODE"),
+        "Password": _password(ts),
+        "Timestamp": ts,
+        "TransactionType": cfg("DARAJA_TRANSACTION_TYPE", "CustomerPayBillOnline"),
+        "Amount": int(amount_whole),
+        "PartyA": msisdn,
+        "PartyB": cfg("DARAJA_PARTY_B") or cfg("DARAJA_SHORTCODE"),
+        "PhoneNumber": msisdn,
+        "CallBackURL": callback_url(),
+        "AccountReference": account_reference[:ACCOUNT_REF_MAX],
+        "TransactionDesc": description[:DESC_MAX],
+    }
+    _, data = request_json(
+        "POST", f"{base_url()}/mpesa/stkpush/v1/processrequest", json=body,
+        headers=_auth_headers(), provider="daraja-stk", read_timeout=_timeout(),
+    )
+    if not data or str(data.get("ResponseCode")) != "0" or not data.get("CheckoutRequestID"):
+        raise ProviderError("daraja did not accept the STK push")
+    return StkPushResult(
+        merchant_request_id=str(data.get("MerchantRequestID", "")),
+        checkout_request_id=str(data["CheckoutRequestID"]),
+        customer_message=str(data.get("CustomerMessage", "")),
+    )
+
+
+def stk_query(checkout_request_id):
+    """Returns the provider's ResultCode as int for a CheckoutRequestID."""
+    ts = datetime.now(EAT).strftime("%Y%m%d%H%M%S")
+    body = {
+        "BusinessShortCode": cfg("DARAJA_SHORTCODE"), "Password": _password(ts),
+        "Timestamp": ts, "CheckoutRequestID": checkout_request_id,
+    }
+    _, data = request_json(
+        "POST", f"{base_url()}/mpesa/stkpushquery/v1/query", json=body,
+        headers=_auth_headers(), provider="daraja-query", read_timeout=_timeout(),
+    )
+    try:
+        return int(str((data or {})["ResultCode"]))
+    except (KeyError, ValueError):
+        raise ProviderError("daraja query returned an unexpected response", retryable=True) from None
+
+
+@dataclass(frozen=True)
+class StkCallback:
+    merchant_request_id: str
+    checkout_request_id: str
+    result_code: int
+    result_desc: str
+    amount: Decimal | None
+    receipt: str | None
+    transaction_date: str | None
+
+
+def parse_callback(payload):
+    """Raises ValueError on a malformed payload."""
+    try:
+        cb = payload["Body"]["stkCallback"]
+        checkout = str(cb["CheckoutRequestID"])
+        code = int(cb["ResultCode"])
+    except (KeyError, TypeError, ValueError):
+        raise ValueError("malformed callback") from None
+    items = {}
+    for item in (cb.get("CallbackMetadata") or {}).get("Item", []) or []:
+        if isinstance(item, dict) and "Name" in item:
+            items[item["Name"]] = item.get("Value")
+    amount = None
+    if items.get("Amount") is not None:
+        try:
+            amount = Decimal(str(items["Amount"]))
+        except InvalidOperation:
+            raise ValueError("malformed amount") from None
+    return StkCallback(
+        merchant_request_id=str(cb.get("MerchantRequestID", "")), checkout_request_id=checkout,
+        result_code=code, result_desc=str(cb.get("ResultDesc", ""))[:255], amount=amount,
+        receipt=str(items["MpesaReceiptNumber"]) if items.get("MpesaReceiptNumber") else None,
+        transaction_date=str(items["TransactionDate"]) if items.get("TransactionDate") else None,
+    )

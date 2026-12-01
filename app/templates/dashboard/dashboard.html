@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UOMS Dashboard</title>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="{{ url_for('dashboard.static', filename='dashboard.css', v='billing-fixed-rate-3') }}">
+    <link rel="stylesheet" href="{{ url_for('analytics.static', filename='analytics.css', v='property-rent-analytics-2') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script>
+        window.UOMS_ENDPOINTS = {{ {
+            "configModal": url_for("billing.billing_modal"),
+            "selectPlan": url_for("billing.select_organization_plan"),
+            "homeContent": url_for("dashboard.dashboard_home_content")
+        }|tojson }};
+    </script>
+    <script defer src="{{ url_for('static', filename='dashboard/configuration_modal.js', v='billing-fixed-rate-3') }}"></script>
+</head>
+<body>
+    <!-- SIDEBAR OVERLAY -->
+    <div class="sidebar_overlay" id="sidebarOverlay"></div>
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+            <ul class="sidebar_menu">
+                {% if 'dashboard.view' in workspace_permissions %}
+                    <li class="active">
+                        <a href="/dashboard" data-page="home">
+                            <i class="fa-solid fa-house"></i>
+                            <span>Dashboard</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                <!--li>
+                    <a href="/dashboard/overview" data-page="overview">
+                        <i class="fa-solid fa-sitemap"></i> 
+                        <span>Overview</span>
+                    </a>
+                </li-->
+
+                {% if can_view_analytics %}
+                    <li>
+                        <a href="/dashboard/analytics" data-page="analytics">
+                            <i class="fa-solid fa-chart-column"></i>
+                            <span>Analytics</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                {% if 'reports.view' in workspace_permissions %}
+                    <li>
+                        <a href="/dashboard/reports" data-page="reports">
+                            <i class="fa-solid fa-file-lines"></i>
+                            <span>Reports</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                {% if 'people.view' in workspace_permissions %}
+                    <li>
+                        <a href="/dashboard/people" data-page="people">
+                            <i class="fa-solid fa-users"></i>
+                            <span>People</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                {% if 'finance.view' in workspace_permissions %}
+                    <li>
+                        <a href="/dashboard/finances" data-page="finances">
+                            <i class="fa-solid fa-wallet"></i>
+                            <span>Finance</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                {% if 'calendar.view' in workspace_permissions %}
+                    <li>
+                        <a href="/dashboard/calendar" data-page="calendar">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Calendar</span>
+                        </a>
+                    </li>
+                {% endif %}
+
+                {% if 'dashboard.view' in workspace_permissions %}
+                    <li>
+                        <a href="/dashboard/settings" data-page="settings">
+                            <i class="fa-solid fa-gear"></i>
+                            <span>Settings</span>
+                        </a>
+                    </li>
+                {% endif %}
+            </ul>
+        </aside>
+
+
+    <!-- TOPBAR -->
+
+    <!-- ==========================
+            TOPBAR
+    ========================== -->
+    <header class="topbar">
+        <div class="topbar_left">
+            <button id="toggleSidebar" onclick="toggleSidebar()">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <div class="breadcrumb">
+                <h2>Dashboard</h2>
+                <span>Home /Dashboard</span>
+            </div>
+        </div>
+
+
+        <div class="topbar_center">
+            <div class="search_box">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input
+                    type="text"
+                    placeholder="Search modules, reports, users...">
+            </div>
+        </div>
+
+
+        <div class="topbar_right">
+            <!--button class="icon_btn" onclick="">
+                <i class="fa-solid fa-moon"></i>
+            </button-->
+            {% if workspace_owner %}
+                <button
+                    class="billing_countdown_button"
+                    id="workspaceBillingTopbarButton"
+                    type="button"
+                    onclick="openWorkspaceBillingPage()"
+                    aria-label="Open workspace billing"
+                    title="View remaining workspace access and make a payment">
+                    <i class="fa-solid fa-credit-card" aria-hidden="true"></i>
+                    <span class="billing_countdown_label">Workspace</span>
+                    <strong
+                        id="workspaceBillingTopbarCountdown"
+                        data-billing-countdown-end="{{ billing_workspace.remaining_ends_at or '' }}"
+                        data-billing-status="{{ billing_workspace.subscription_status }}">
+                        {% if billing_workspace.subscription_status == "payment_required" %}Payment required{% elif billing_workspace.subscription_status == "not_selected" %}Choose plan{% else %}Calculating…{% endif %}
+                    </strong>
+                    <span class="billing_countdown_action">Billing</span>
+                </button>
+            {% endif %}
+            <div class="notification_menu" id="calendarNotificationMenu">
+                <button
+                    class="icon_btn notification_btn"
+                    id="calendarNotificationButton"
+                    type="button"
+                    aria-label="Upcoming organization activities"
+                    aria-expanded="false"
+                    aria-controls="calendarNotificationPanel">
+                    <i class="fa-regular fa-bell"></i>
+                    <span class="badge" id="calendarNotificationBadge" hidden></span>
+                </button>
+                <section class="notification_panel" id="calendarNotificationPanel" hidden aria-labelledby="calendarNotificationTitle">
+                    <div class="notification_panel_head">
+                    <strong id="calendarNotificationTitle">Notifications</strong>
+                    <span>Activities, rental requests, and connections</span>
+                    </div>
+                    <div class="notification_panel_list" id="calendarNotificationList">
+                        <p class="notification_panel_empty">Loading notifications…</p>
+                    </div>
+                    <div class="notification_panel_note">
+                        Rental decisions follow property access; connection requests are limited to customer managers.
+                    </div>
+                    <button class="notification_panel_link" id="calendarNotificationOpen" type="button">Open calendar <i class="fa-solid fa-arrow-right"></i></button>
+                </section>
+            </div>
+            {% if 'messages.view' in workspace_permissions %}
+            <button class="icon_btn" id="customerMessagesOpen" type="button" aria-label="Open customer messages" title="Customer messages">
+                <i class="fa-regular fa-envelope"></i>
+            </button>
+            {% else %}
+            <button class="icon_btn" type="button" disabled aria-label="Customer messages unavailable" title="You do not have permission to view customer messages">
+                <i class="fa-regular fa-envelope"></i>
+            </button>
+            {% endif %}
+            <div class="profile_dropdown">
+                <button
+                    class="profile_trigger"
+                    id="profileMenuButton"
+                    type="button"
+                    aria-label="Open profile menu"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-controls="profileMenu">
+                    <img
+                        src="{{ url_for('dashboard.static', filename='profile.jpg') }}"
+                        class="profile_img"
+                        alt="">
+                    <i class="fa-solid fa-chevron-down profile_menu_arrow" aria-hidden="true"></i>
+                </button>
+                <div class="dropdown_menu" id="profileMenu">
+                    <a href="/dashboard/profile" data-page="profile">
+                        <i class="fa-regular fa-user"></i>
+                        My Profile
+                    </a>
+                    <a href="/logout" onclick="logoutUser(); return false;">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                        Logout
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+    
+    <main
+        id="mainContent"
+        data-initial-view="{{ initial_view or 'home' }}"
+        data-billing-required="{{ 'true' if show_billing_entry else 'false' }}"
+        data-management-scope="{{ dashboard_management_scope }}"
+        data-dashboard-view="{{ dashboard_view }}"
+        data-account-single-domain="{{ 'true' if account_single_domain else 'false' }}"
+        data-dashboard-module-id="{{ selected_module.id if selected_module else '' }}"
+        data-module-name="{{ selected_module.name if selected_module else '' }}"
+        data-module-code="{{ selected_module.code if selected_module else '' }}"
+        data-module-status="{{ selected_module.status if selected_module else '' }}"
+    >
+    {% if initial_view == "home" %}
+
+        {% if show_billing_entry %}
+            {% include "dashboard/partials/billing_entry.html" %}
+        {% endif %}
+
+        {% if selected_module %}
+            {% include "dashboard/partials/module_entry.html" %}
+        {% endif %}
+
+        {% if not show_billing_entry and not selected_module %}
+            {% include "dashboard/partials/home.html" %}
+        {% endif %}
+        
+    {% elif initial_view == "module"%}
+        <div> </div>
+
+    {% elif initial_view == "configuration" %}
+        {% include "dashboard/partials/billing_entry.html" %}
+    {% endif %}
+</main>
+
+<div class="customer_messages_overlay" id="customerMessagesOverlay" hidden>
+    <section class="customer_messages_dialog" role="dialog" aria-modal="true" aria-labelledby="customerMessagesTitle" data-can-reply="{{ 'true' if 'messages.send' in workspace_permissions else 'false' }}">
+        <header class="customer_messages_header">
+            <div>
+                <h2 id="customerMessagesTitle">Customer messages</h2>
+                <p>Messages from connected property tenants</p>
+            </div>
+            <div class="customer_messages_header_actions">
+                <button class="customer_messages_refresh" id="customerMessagesRefresh" type="button" aria-label="Refresh customer messages" title="Refresh"><i class="fa-solid fa-rotate"></i></button>
+                <button class="customer_messages_close" id="customerMessagesClose" type="button" aria-label="Close messages">&times;</button>
+            </div>
+        </header>
+        <div class="customer_messages_body">
+            <aside class="customer_messages_list" id="customerMessagesList" aria-label="Conversations">
+                <p class="customer_messages_state">Loading conversations…</p>
+            </aside>
+            <section class="customer_messages_thread" aria-label="Selected conversation">
+                <div class="customer_messages_thread_head" id="customerMessagesThreadHead">Select a conversation</div>
+                <div class="customer_messages_thread_content" id="customerMessagesThreadContent">
+                    <p class="customer_messages_state">Customer conversations will appear here.</p>
+                </div>
+                <form class="customer_messages_composer" id="customerMessagesComposer" hidden>
+                    <textarea id="customerMessagesInput" rows="2" maxlength="4000" placeholder="Write a reply…" aria-label="Message reply"></textarea>
+                    <button type="submit" id="customerMessagesSend"><i class="fa-solid fa-paper-plane"></i> Send</button>
+                </form>
+            </section>
+        </div>
+        <p class="customer_messages_status" id="customerMessagesStatus" role="status" aria-live="polite"></p>
+    </section>
+</div>
+
+    <!-- UOMS Integrations --> 
+     <div class="uoms-integrations"> 
+        <!-- WhatsApp --> 
+         <div class="uoms-integration-item"> 
+            <div class="integration-icon whatsapp"> 
+                <i class="fa-brands fa-whatsapp"></i> 
+            </div> 
+            <span class="integration-label">WhatsApp</span> 
+        </div> <!-- UOMS AI Assistant --> 
+        <div class="uoms-integration-item"> 
+            <div class="integration-icon ai"> 
+                <i class="fa-solid fa-robot"></i> 
+            </div> 
+            <span class="integration-label">UOMS AI Assistant</span> 
+        </div> 
+    </div>
+<script src="{{ url_for('analytics.static', filename='analytics.js', v='property-rent-analytics-2') }}"></script>
+<script src="{{url_for('dashboard.static', filename = 'dashboard.js', v = 'billing-fixed-rate-3')}}"></script>
+<script src="{{ url_for('real_estate.static', filename='real_estate.js', v='property-metric-split-1') }}"></script>
+<script src="{{ url_for('construction.static', filename = 'construction.js', v = 'resource-history-14') }}"></script>
+<script src="{{ url_for('retail.static', filename = 'retail.js')}}"></script>
+<script src="{{ url_for('dashboard.static', filename = 'customer_messages.js', v='tenant-messages-1') }}"></script>
+</body>
+</html>

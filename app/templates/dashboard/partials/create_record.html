@@ -1,0 +1,330 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+            <i class="fa-solid fa-file-circle-plus"></i>
+        </div>
+
+        <div>
+            <h3>Create Operational Record</h3>
+
+            <p>
+                Record an event, activity, item, or operational entry
+                within your organization.
+            </p>
+        </div>
+    </div>
+
+
+    <!-- CONTEXT -->
+
+    <div class="form_group">
+
+        <label for="record_module">
+            Module / Area
+        </label>
+
+        <select id="record_module" name="module">
+
+            <option value="">
+                Select module or area
+            </option>
+
+            <option value="property">
+                Property Management
+            </option>
+
+            <option value="retail">
+                Retail & Commerce
+            </option>
+
+            <option value="agriculture">
+                Agriculture
+            </option>
+
+            <option value="construction">
+                Construction
+            </option>
+
+            <option value="manufacturing">
+                Manufacturing
+            </option>
+
+            <option value="fleet">
+                Fleet & Transport
+            </option>
+
+            <option value="general">
+                General Operations
+            </option>
+
+        </select>
+
+    </div>
+
+
+    <!-- RECORD TYPE -->
+
+    <div class="form_group">
+
+        <label for="record_type">
+            Record Type
+        </label>
+
+        <select id="record_type">
+
+            <option value="">
+                Select record type
+            </option>
+
+            <option>
+                Activity
+            </option>
+
+            <option>
+                Purchase
+            </option>
+
+            <option>
+                Maintenance
+            </option>
+
+            <option>
+                Stock Movement
+            </option>
+
+            <option>
+                Service
+            </option>
+
+            <option>
+                Event
+            </option>
+
+            <option>
+                Other
+            </option>
+
+        </select>
+
+    </div>
+
+
+    <!-- TITLE -->
+
+    <div class="form_group">
+
+        <label for="record_title">
+            Record Title
+        </label>
+
+        <input
+            type="text"
+            id="record_title"
+            placeholder="e.g. Purchase of construction materials">
+
+    </div>
+
+    <!-- OPTIONAL QUANTITY -->
+    <!-- DATE -->
+
+    <div class="form_group">
+
+        <label>
+            Date
+        </label>
+
+        <input
+            type="date"
+            id="record_date">
+
+    </div>
+
+
+    <button
+        class="creation_submit_btn"
+        onclick="saveCreation('record')">
+
+        <i class="fa-solid fa-check"></i>
+
+        Create Record
+
+    </button>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:18px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+    padding-bottom:10px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+    font-size:21px;
+
+    flex-shrink:0;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+    line-height:1.5;
+
+}
+
+.form_group{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:7px;
+
+}
+
+.form_group label{
+
+    font-size:13px;
+
+    font-weight:600;
+
+    color:#334155;
+
+}
+
+.form_group input,
+.form_group select,
+.form_group textarea{
+
+    width:100%;
+
+    box-sizing:border-box;
+
+    padding:12px 14px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    outline:none;
+
+    font-family:inherit;
+
+    transition:.2s;
+
+}
+
+.form_group textarea{
+
+    resize:vertical;
+
+}
+
+.form_group input:focus,
+.form_group select:focus,
+.form_group textarea:focus{
+
+    border-color:#2563eb;
+
+    box-shadow:0 0 0 3px rgba(37,99,235,.1);
+
+}
+
+.form_row{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:15px;
+
+}
+
+.creation_submit_btn{
+
+    width:100%;
+
+    padding:13px;
+
+    border:none;
+
+    border-radius:12px;
+
+    background:#101935;
+
+    color:white;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:.25s;
+
+}
+
+.creation_submit_btn:hover{
+
+    background:#2563eb;
+
+    transform:translateY(-2px);
+
+}
+
+@media(max-width:500px){
+
+    .form_row{
+
+        grid-template-columns:1fr;
+
+    }
+
+}
+
+</style>

@@ -1,0 +1,349 @@
+{# =========================================================================
+   Construction Module â€” Parent Overview
+   Injected into #mainContent. Self-contained: does not assume ownership
+   of <html>/<head>/<body>. Styling lives in construction.css, behavior in
+   construction.js (exposes initializeConstruction()).
+
+   Expected context variable: `construction` â€” safe to be undefined/partial;
+   every value below has a Jinja default so the page renders sensibly with
+   no backend wired up yet. Replace the defaults with real data later
+   without changing markup structure or data-* hooks (JS relies on them).
+   ========================================================================= #}
+
+{# construction_css_url is passed by the /construction route via url_for()
+   so the correct URL reaches the browser no matter where in the DOM this
+   fragment ends up â€” construction.js reads it and injects the <link>
+   itself (see ensureStylesheet() in construction.js), since this section
+   cannot assume it owns <head> to place a <link> tag directly. #}
+
+<link rel="stylesheet" href="{{ url_for('construction.static', filename='construction.css', v='procurement-header-alignment-3') }}">
+<section
+  id="construction-module"
+  data-module="construction"
+  data-permissions="{{ workspace_permissions | list | tojson | forceescape }}"
+  data-css-url="{{ construction_css_url if construction_css_url is defined else '' }}"
+>
+  <div class="con-shell">
+
+    <nav class="con-crumb" aria-label="Breadcrumb">
+      <a href="/construction/" class="con-hidden" data-action="back-to-construction-overview">Construction</a>
+      <span data-construction-root-crumb>Construction</span>
+      <svg class="con-hidden" data-construction-crumb-separator viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      <span class="con-hidden" data-activities-crumb>Activities &amp; Attention</span>
+    </nav>
+
+    {# ---------------------------------------------------------------- #}
+    {# Header                                                           #}
+    {# ---------------------------------------------------------------- #}
+    <header class="con-header" data-construction-overview>
+      <div class="con-header-left">
+        <div class="con-header-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18"/>
+            <path d="M5 21V9l7-5 7 5v12"/>
+            <path d="M9 21v-6h6v6"/>
+            <path d="M9 9h.01"/>
+            <path d="M15 9h.01"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="con-title">Construction</h1>
+          <p class="con-subtitle">Manage projects, sites, resources, progress and construction costs.</p>
+        </div>
+      </div>
+
+      <div class="con-header-actions">
+        <button type="button" class="con-btn con-btn-secondary" data-action="open-activities-attention" aria-expanded="false" aria-controls="con-activities-attention-view">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/><path d="M19 3l2 2"/></svg>
+          Activities &amp; Attention
+        </button>
+        <button type="button" class="con-btn con-btn-primary" data-action="open-add-site" data-permission="construction.projects.create,construction.sites.create">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          Add Site
+        </button>
+      </div>
+    </header>
+
+    {# Keep existing sites on the overview; Activities & Attention hides this section. #}
+    <section id="con-site-list" class="con-sites-directory-view" data-construction-overview aria-labelledby="con-site-list-title">
+      <section class="con-section" aria-labelledby="con-site-list-title">
+        <div class="con-section-head">
+          <h2 class="con-section-title" id="con-site-list-title">Your sites</h2>
+          <span class="con-section-meta" data-site-count>{{ construction.sites | length if construction is defined and construction.sites else 0 }} total</span>
+        </div>
+
+        <div class="con-site-filters" aria-label="Filter construction projects">
+          <label class="con-sr-only" for="con-project-search">Search projects</label>
+          <div class="con-site-search">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="con-project-search" type="search" placeholder="Search sites by name or location…" data-site-search>
+          </div>
+          <label class="con-sr-only" for="con-project-status">Filter project status</label>
+          <select id="con-project-status" data-site-status-filter>
+            <option value="all">All statuses</option>
+            <option value="planning">Planning</option><option value="active">Active</option>
+            <option value="suspended">Suspended</option><option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option><option value="archived">Archived</option>
+          </select>
+        </div>
+
+        <div class="con-sites-grid" data-sites-grid>
+          {% if construction is defined and construction.sites %}
+            {% for site in construction.sites %}
+            <article
+              class="con-site-card"
+              role="link" tabindex="0" aria-label="Open {{ site.name }}"
+              data-site-id="{{ site.id }}"
+              data-status="{{ site.status }}"
+              data-client="{{ site.client }}"
+              data-location="{{ site.location }}"
+              data-project-code="{{ site.project_code or '' }}"
+            >
+              <div class="con-site-body">
+                <div class="con-site-card-top">
+                  <div class="con-site-menu-wrap">
+                    <button type="button" class="con-site-menu-btn" data-action="toggle-site-menu" aria-haspopup="true" aria-expanded="false" aria-label="Site actions">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+                    </button>
+                    <div class="con-site-menu con-hidden" role="menu">
+                      <button type="button" data-action="archive-site" data-permission="construction.projects.delete">Archive site</button>
+                      <button type="button" data-action="restore-site" hidden>Restore site</button>
+                      <button type="button" class="con-site-menu-danger" data-action="permanently-delete-site" hidden>Delete permanently</button>
+                      <button type="button" data-action="upload-to-site" data-permission="construction.projects.edit">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+                        Upload document
+                      </button>
+                      <button type="button" data-action="view-alerts">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 1 1.71 3h16.94a2 2 0 0 1 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                        View alerts
+                      </button>
+                    </div>
+                  </div>
+                  <div class="con-site-card-main">
+                    <h3 class="con-site-name">{{ site.name }}</h3>
+                    <div class="con-site-location">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                      {{ site.location }}
+                    </div>
+                  </div>
+                  <span class="con-status con-status-{{ site.status }}">{{ site.status_label }}</span>
+                </div>
+
+                <div class="con-site-progress">
+                  <div class="con-progress-row">
+                    <span>Progress</span>
+                    <span class="con-progress-value">{{ site.progress }}%</span>
+                  </div>
+                  <div class="con-progress-track" role="progressbar" aria-valuenow="{{ site.progress }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="con-progress-fill" style="width: {{ site.progress }}%;"></div>
+                  </div>
+                </div>
+
+                <div class="con-site-stats">
+                  <div><div class="con-site-stat-label">Workers</div><div class="con-site-stat-value">{{ site.workers }}</div></div>
+                  <div><div class="con-site-stat-label">Budget</div><div class="con-site-stat-value">{{ site.budget_display }}</div></div>
+                </div>
+
+                <div class="con-site-phase">Phase: <strong>{{ site.current_phase }}</strong></div>
+                <div class="con-site-eta">Expected completion: {{ site.expected_completion }}</div>
+              </div>
+            </article>
+            {% endfor %}
+          {% else %}
+            <div class="con-empty" data-empty-state>
+              <div class="con-empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" width="24" height="24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6"/></svg>
+              </div>
+              <h3>No construction sites yet</h3>
+              <p>Add your first site or project to start tracking resources, progress and costs.</p>
+              <button type="button" class="con-btn con-btn-primary" data-action="open-add-site">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+                Add Site
+              </button>
+            </div>
+          {% endif %}
+        </div>
+      </section>
+    </section>
+
+    <section id="con-activities-attention-view" class="con-activities-attention-view con-hidden" data-activities-attention-view aria-labelledby="con-activities-attention-title" aria-hidden="true">
+      <div class="con-attention-heading">
+        <div>
+          <span class="con-eyebrow">Construction overview</span>
+          <h1 id="con-activities-attention-title" tabindex="-1">Activities &amp; Attention</h1>
+          <p>Review open issues and recent changes across construction sites.</p>
+        </div>
+      </div>
+
+      <div class="con-activities-attention-stack">
+        <section class="con-side-card" aria-labelledby="con-attention-alerts-title">
+          <div class="con-side-card-head">
+            <h2 class="con-side-card-title" id="con-attention-alerts-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              Needs Attention
+            </h2>
+            <span class="con-badge-count">{{ construction.alerts | length if construction is defined and construction.alerts else 0 }}</span>
+            <button type="button" class="con-collapse-btn" data-action="toggle-workforce-list" data-target="attention-alert-table" aria-expanded="true" aria-controls="attention-alert-table">Collapse</button>
+          </div>
+          <div class="con-table-scroll" id="attention-alert-table" data-workforce-collapsible>
+            <table class="con-overview-table">
+              <thead><tr><th scope="col">Severity</th><th scope="col">Attention item</th><th scope="col">Site</th><th scope="col">Details</th><th scope="col">Reported</th></tr></thead>
+              <tbody>
+            {% if construction is defined and construction.alerts %}
+              {% for alert in construction.alerts %}
+              <tr class="con-alert-table-row" data-severity="{{ alert.severity }}">
+                <td data-label="Severity"><span class="con-severity-pill" data-severity="{{ alert.severity }}">{{ alert.severity|title }}</span></td>
+                <td data-label="Attention item"><strong>{{ alert.title }}</strong><small>{{ alert.type|replace('-', ' ')|replace('_', ' ')|title }}</small></td>
+                <td data-label="Site">{{ alert.site_name }}</td>
+                <td data-label="Details">{{ alert.detail }}</td>
+                <td data-label="Reported">{{ alert.when }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr class="con-alert-empty"><td class="con-table-empty" colspan="5">No open alerts right now.</td></tr>
+            {% endif %}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="con-side-card" aria-labelledby="con-recent-activity-title">
+          <div class="con-side-card-head con-workforce-activity-head">
+            <h2 class="con-side-card-title" id="con-recent-activity-title">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+              Recent Activity
+            </h2>
+            <span class="con-badge-count" data-activity-count>{{ construction.recent_activity | length if construction is defined and construction.recent_activity else 0 }}</span>
+            <button type="button" class="con-collapse-btn" data-action="toggle-workforce-list" data-target="recent-activity-table" aria-expanded="true" aria-controls="recent-activity-table">Collapse</button>
+            <button type="button" class="con-collapse-btn con-clear-activity-btn" data-action="clear-recent-activity" aria-label="Clear recent activity">Clear activity</button>
+          </div>
+          <div class="con-activity-controls" aria-label="Recent activity controls">
+            <label>Category
+              <select data-activity-category>
+                <option value="all">All categories</option>
+                {% if construction is defined and construction.recent_activity %}
+                  {% for category in construction.recent_activity | map(attribute='type') | unique | sort %}
+                  <option value="{{ category }}">{{ category|replace('-', ' ')|replace('_', ' ')|title }}</option>
+                  {% endfor %}
+                {% endif %}
+              </select>
+            </label>
+            <label>Sort by
+              <select data-activity-sort>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="title">Activity name</option>
+                <option value="site">Site name</option>
+              </select>
+            </label>
+          </div>
+          <div class="con-table-scroll" id="recent-activity-table" data-workforce-collapsible data-workforce-activity-list>
+            <table class="con-overview-table">
+              <thead><tr><th scope="col">Date and time</th><th scope="col">Category</th><th scope="col">Activity</th><th scope="col">Site</th></tr></thead>
+              <tbody>
+            {% if construction is defined and construction.recent_activity %}
+              {% for item in construction.recent_activity %}
+              <tr class="con-activity-item" data-activity-type="{{ item.type }}" data-activity-date="{{ item.created_at }}" data-activity-title="{{ item.title }}" data-activity-site="{{ item.site_name }}">
+                <td data-label="Date and time">{{ item.when }}</td>
+                <td data-label="Category">{{ item.type|replace('-', ' ')|replace('_', ' ')|title }}</td>
+                <td data-label="Activity"><strong>{{ item.title }}</strong></td>
+                <td data-label="Site">{{ item.site_name }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr class="con-activity-empty"><td class="con-table-empty" colspan="4">No recent activity.</td></tr>
+            {% endif %}
+              </tbody>
+            </table>
+          </div>
+          <p class="con-activity-no-match con-hidden" data-activity-no-match>No activity matches this category.</p>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  {# ==================================================================
+     Add Site modal
+     ================================================================== #}
+  <div class="con-modal-overlay con-hidden" data-modal="add-site" aria-hidden="true">
+    <div class="con-modal" role="dialog" aria-modal="true" aria-labelledby="con-add-site-title">
+      <div class="con-modal-head">
+        <div>
+          <h2 class="con-modal-title" id="con-add-site-title">Add Site</h2>
+          <p class="con-modal-subtitle">Start with the project name and location. Add building details on the site after it is created.</p>
+        </div>
+        <button type="button" class="con-modal-close" data-action="close-modal" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form data-form="add-site" novalidate>
+        <div class="con-modal-body">
+          <div class="con-form-grid">
+            <div class="con-field con-field-full">
+              <label for="con-site-name">Site / project name</label>
+              <input type="text" id="con-site-name" name="name" required autocomplete="off" placeholder="e.g. Riverside Apartments">
+            </div>
+            <div class="con-field">
+              <label for="con-site-client">Client <span class="con-optional">(optional)</span></label>
+              <input type="text" id="con-site-client" name="client" autocomplete="off">
+            </div>
+            <div class="con-field con-field-full con-location-field">
+              <label>Location</label>
+              <input type="hidden" id="con-site-location" name="location">
+              <input type="hidden" id="con-site-latitude" name="latitude">
+              <input type="hidden" id="con-site-longitude" name="longitude">
+              <div class="con-location-capture-row">
+                <button type="button" class="con-btn con-btn-secondary" data-action="capture-site-location" data-location-display="address" data-location-result-field="con-site-location-result-text" data-address-field="con-site-location" data-latitude-field="con-site-latitude" data-longitude-field="con-site-longitude" data-location-status-field="con-site-location-status">
+                  <i class="fa-solid fa-location-crosshairs" aria-hidden="true"></i> Capture location
+                </button>
+                <span class="con-field-hint" id="con-site-location-status" aria-live="polite">Location not captured</span>
+              </div>
+              <div class="con-location-result" role="status" aria-live="polite">
+                <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                <span id="con-site-location-result-text">Capture a location to see the address here.</span>
+              </div>
+            </div>
+            <p class="con-site-setup-note"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Project type, building type, floors, basement, roof and structural system can be configured from the site after creation.</p>
+          </div>
+        </div>
+        <div class="con-modal-foot">
+          <button type="button" class="con-btn con-btn-secondary" data-action="close-modal">Cancel</button>
+          <button type="submit" class="con-btn con-btn-primary" data-submit-add-site>Create Site</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {# ==================================================================
+     Standalone document upload modal (triggered from a site's â‹¯ menu)
+     ================================================================== #}
+  <div class="con-modal-overlay con-hidden" data-modal="upload" aria-hidden="true">
+    <div class="con-modal" role="dialog" aria-modal="true" aria-labelledby="con-upload-title">
+      <div class="con-modal-head">
+        <div>
+          <h2 class="con-modal-title" id="con-upload-title">Upload document</h2>
+          <p class="con-modal-subtitle" data-upload-target-label>Add a file to this site's Documents area.</p>
+        </div>
+        <button type="button" class="con-modal-close" data-action="close-modal" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form data-form="upload-standalone" novalidate>
+        <div class="con-modal-body">
+          <div class="con-upload" data-upload-zone tabindex="0" role="button" aria-label="Upload document">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+            <div class="con-upload-text"><strong>Click to upload</strong> or drag a file here</div>
+            <input type="file" name="documents" multiple data-upload-input>
+          </div>
+          <ul class="con-upload-list con-hidden" data-upload-list></ul>
+        </div>
+        <div class="con-modal-foot">
+          <button type="button" class="con-btn con-btn-secondary" data-action="close-modal">Cancel</button>
+          <button type="submit" class="con-btn con-btn-primary" data-submit-upload>Upload</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="con-toast" data-toast role="status" aria-live="polite"></div>
+</section>

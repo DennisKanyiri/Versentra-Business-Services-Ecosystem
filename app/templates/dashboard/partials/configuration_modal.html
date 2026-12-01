@@ -1,0 +1,209 @@
+{# Plan selection modal; Flask supplies the editable plan catalog and current subscription. #}
+<div id="uomsPlanModal" class="uomsplan" data-state="{{ modal.state }}" hidden>
+  <style>
+    #uomsPlanModal, #uomsPlanModal *, #uomsPlanModal *::before, #uomsPlanModal *::after { box-sizing: border-box; }
+    #uomsPlanModal {
+      --up-navy:#0b1f44; --up-muted:#5b6b86; --up-border:#e3e8f2; --up-bg:#f6f8fc;
+      --up-blue:#2563eb; --up-blue-dark:#1d4ed8; --up-blue-soft:#eff4ff;
+      --up-ok:#067647; --up-ok-bg:#ecfdf3; --up-warn:#b54708; --up-warn-bg:#fffaeb;
+      --up-bad:#b42318; --up-bad-bg:#fef3f2;
+      position:fixed; inset:0; z-index:2000; display:flex; align-items:center; justify-content:center;
+      padding:16px; opacity:0; visibility:hidden; transition:opacity .18s ease,visibility .18s ease;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Arial,sans-serif; color:var(--up-navy);
+    }
+    #uomsPlanModal[hidden] { display:none !important; }
+    #uomsPlanModal.is-open { opacity:1; visibility:visible; }
+    #uomsPlanModal .uomsplan__backdrop { position:absolute; inset:0; background:rgba(11,31,68,.5); }
+    #uomsPlanModal .uomsplan__dialog {
+      position:relative; width:min(1120px,100%); max-height:calc(100vh - 32px); display:flex; flex-direction:column;
+      background:#fff; border-radius:18px; box-shadow:0 24px 60px rgba(11,31,68,.28);
+      transform:translateY(8px); transition:transform .18s ease; outline:none; overflow:hidden;
+    }
+    #uomsPlanModal.is-open .uomsplan__dialog { transform:none; }
+    #uomsPlanModal .uomsplan__header { display:flex; justify-content:space-between; gap:16px; padding:24px 28px 8px; }
+    #uomsPlanModal .uomsplan__eyebrow { margin:0 0 6px; font-size:12.5px; font-weight:650; color:var(--up-blue); letter-spacing:.02em; }
+    #uomsPlanModal .uomsplan__eyebrow strong { font-weight:750; }
+    #uomsPlanModal h2 { margin:0 0 6px; font-size:24px; line-height:1.2; letter-spacing:-.01em; }
+    #uomsPlanModal .uomsplan__intro { margin:0; max-width:640px; font-size:14.5px; color:var(--up-muted); line-height:1.5; }
+    #uomsPlanModal .uomsplan__close {
+      flex-shrink:0; width:36px; height:36px; border:1px solid var(--up-border); border-radius:10px;
+      background:#fff; color:var(--up-muted); font-size:22px; line-height:1; cursor:pointer;
+    }
+    #uomsPlanModal .uomsplan__close:hover { background:var(--up-bg); color:var(--up-navy); }
+    #uomsPlanModal .uomsplan__body { padding:8px 28px 20px; overflow-y:auto; flex:1; min-height:0; }
+    #uomsPlanModal button, #uomsPlanModal input, #uomsPlanModal summary { font-family:inherit; }
+    #uomsPlanModal :focus-visible { outline:2px solid var(--up-blue); outline-offset:2px; }
+    #uomsPlanModal .uomsplan__billing { display:flex; justify-content:center; margin:14px 0 18px; border:0; padding:0; }
+    #uomsPlanModal .uomsplan__workspace { padding:14px 18px; margin:4px 0 14px; border:1px solid var(--up-border); border-radius:12px; background:var(--up-bg); }
+    #uomsPlanModal .uomsplan__workspace h3 { margin:0 0 8px; font-size:14px; }
+    #uomsPlanModal .uomsplan__workspace p { margin:4px 0; color:var(--up-muted); font-size:13px; line-height:1.45; }
+    #uomsPlanModal .uomsplan__modules { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; padding:0; list-style:none; }
+    #uomsPlanModal .uomsplan__modules li { padding:4px 9px; border:1px solid var(--up-border); border-radius:999px; background:#fff; font-size:12px; font-weight:650; }
+    #uomsPlanModal .uomsplan__workspace .uomsplan__workspace-warning { color:var(--up-warn); font-weight:650; }
+    #uomsPlanModal .uomsplan__visually-hidden { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+    #uomsPlanModal .uomsplan__seg { display:inline-flex; padding:4px; background:var(--up-bg); border:1px solid var(--up-border); border-radius:999px; gap:2px; }
+    #uomsPlanModal .uomsplan__seg label { position:relative; display:inline-flex; align-items:center; gap:8px; padding:8px 18px; border-radius:999px; font-size:14px; font-weight:600; color:var(--up-muted); cursor:pointer; }
+    #uomsPlanModal .uomsplan__seg input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+    #uomsPlanModal .uomsplan__seg label.is-active { background:#fff; color:var(--up-navy); box-shadow:0 1px 3px rgba(11,31,68,.14); }
+    #uomsPlanModal .uomsplan__seg label:focus-within { outline:2px solid var(--up-blue); outline-offset:2px; }
+    #uomsPlanModal .uomsplan__save { padding:2px 8px; border-radius:999px; background:var(--up-ok-bg); color:var(--up-ok); font-size:12px; font-weight:700; }
+    #uomsPlanModal .uomsplan__req { background:var(--up-bg); border:1px solid var(--up-border); border-radius:14px; padding:16px 18px; margin-bottom:14px; }
+    #uomsPlanModal .uomsplan__req h3 { margin:0 0 2px; font-size:15px; }
+    #uomsPlanModal .uomsplan__req-sub { margin:0 0 12px; font-size:13px; color:var(--up-muted); }
+    #uomsPlanModal .uomsplan__fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+    #uomsPlanModal .uomsplan__field label { display:block; margin-bottom:4px; font-size:13px; font-weight:650; }
+    #uomsPlanModal .uomsplan__field input { width:100%; padding:9px 11px; border:1px solid #cfd8e8; border-radius:9px; font-size:15px; color:var(--up-navy); background:#fff; }
+    #uomsPlanModal .uomsplan__field input:focus { outline:none; border-color:var(--up-blue); box-shadow:0 0 0 3px var(--up-blue-soft); }
+    #uomsPlanModal .uomsplan__field small { display:block; margin-top:4px; font-size:12px; color:var(--up-muted); line-height:1.4; }
+    #uomsPlanModal .uomsplan__more { margin-top:12px; }
+    #uomsPlanModal .uomsplan__more summary { cursor:pointer; font-size:13px; font-weight:650; color:var(--up-blue); }
+    #uomsPlanModal .uomsplan__more .uomsplan__fields { margin-top:10px; }
+    #uomsPlanModal .uomsplan__rec { border-radius:14px; padding:14px 18px; margin-bottom:18px; border:1px solid var(--up-border); background:var(--up-blue-soft); }
+    #uomsPlanModal .uomsplan__rec h3 { margin:0 0 4px; font-size:15px; }
+    #uomsPlanModal .uomsplan__rec p { margin:0; font-size:14px; line-height:1.5; }
+    #uomsPlanModal .uomsplan__rec[data-kind="ok"], #uomsPlanModal .uomsplan__rec[data-kind="upgrade"] { background:var(--up-blue-soft); border-color:#c9d9ff; }
+    #uomsPlanModal .uomsplan__rec[data-kind="over"] { background:var(--up-warn-bg); border-color:#fedf89; }
+    #uomsPlanModal .uomsplan__rec[data-kind="neutral"] { background:var(--up-bg); }
+    #uomsPlanModal .uomsplan__plans { display:grid; grid-template-columns:1fr; gap:16px; }
+    @media (min-width:900px) { #uomsPlanModal .uomsplan__plans { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+    #uomsPlanModal .uomsplan__card { position:relative; display:flex; flex-direction:column; padding:22px 20px 20px; background:#fff; border:1px solid var(--up-border); border-radius:16px; transition:border-color .15s ease,box-shadow .15s ease; min-width:0; }
+    #uomsPlanModal .uomsplan__card.is-recommended { border-color:#9db8f5; }
+    #uomsPlanModal .uomsplan__card.is-selected { border:2px solid var(--up-blue); padding:21px 19px 19px; box-shadow:0 8px 24px rgba(37,99,235,.14); }
+    #uomsPlanModal .uomsplan__badges { display:flex; flex-wrap:wrap; gap:6px; min-height:24px; margin-bottom:8px; }
+    #uomsPlanModal .uomsplan__badge { padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:var(--up-bg); color:var(--up-muted); }
+    #uomsPlanModal .uomsplan__badge--rec { background:var(--up-blue); color:#fff; }
+    #uomsPlanModal .uomsplan__badge--sel { background:var(--up-ok-bg); color:var(--up-ok); }
+    #uomsPlanModal .uomsplan__card h3 { margin:0; font-size:19px; }
+    #uomsPlanModal .uomsplan__tagline { margin:4px 0 0; font-size:13px; color:var(--up-muted); min-height:36px; line-height:1.4; }
+    #uomsPlanModal .uomsplan__price { display:flex; align-items:baseline; gap:6px; margin-top:14px; }
+    #uomsPlanModal .uomsplan__amount { font-size:32px; font-weight:800; letter-spacing:-.02em; }
+    #uomsPlanModal .uomsplan__per { font-size:14px; color:var(--up-muted); }
+    #uomsPlanModal .uomsplan__billed { margin:2px 0 0; font-size:13px; color:var(--up-muted); min-height:20px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    #uomsPlanModal .uomsplan__headline { margin:14px 0 10px; font-size:14px; font-weight:700; color:var(--up-blue-dark); }
+    #uomsPlanModal .uomsplan__limits { margin:0 0 14px; padding:12px 0; border-top:1px solid var(--up-border); border-bottom:1px solid var(--up-border); display:grid; gap:6px; }
+    #uomsPlanModal .uomsplan__limits div { display:flex; justify-content:space-between; gap:10px; font-size:13px; }
+    #uomsPlanModal .uomsplan__limits dt { color:var(--up-muted); }
+    #uomsPlanModal .uomsplan__limits dd { margin:0; font-weight:650; text-align:right; }
+    #uomsPlanModal .uomsplan__limits dd small { display:block; margin-top:3px; color:var(--up-muted); font-size:11px; font-weight:500; }
+    #uomsPlanModal .uomsplan__lead { margin:0 0 6px; font-size:12.5px; font-weight:650; color:var(--up-muted); }
+    #uomsPlanModal .uomsplan__features { margin:0 0 14px; padding:0; list-style:none; display:grid; gap:7px; flex:1; }
+    #uomsPlanModal .uomsplan__features li { position:relative; padding-left:22px; font-size:13.5px; line-height:1.4; }
+    #uomsPlanModal .uomsplan__features li::before { content:"✓"; position:absolute; left:0; color:var(--up-blue); font-weight:800; }
+    #uomsPlanModal .uomsplan__fit { margin:0 0 14px; padding:9px 11px; border-radius:10px; background:var(--up-bad-bg); color:var(--up-bad); font-size:12.5px; line-height:1.4; list-style:none; display:grid; gap:4px; }
+    #uomsPlanModal .uomsplan__pick { width:100%; padding:11px 14px; border-radius:10px; border:1px solid var(--up-blue); background:#fff; color:var(--up-blue-dark); font-size:14.5px; font-weight:700; cursor:pointer; transition:background-color .15s ease; }
+    #uomsPlanModal .uomsplan__pick:hover { background:var(--up-blue-soft); }
+    #uomsPlanModal .uomsplan__pick[aria-pressed="true"] { background:var(--up-blue); color:#fff; }
+    #uomsPlanModal .uomsplan__pick--rec:not([aria-pressed="true"]) { background:var(--up-blue); color:#fff; }
+    #uomsPlanModal .uomsplan__pick--rec:not([aria-pressed="true"]):hover { background:var(--up-blue-dark); }
+    #uomsPlanModal .uomsplan__footnote { margin:14px 2px 0; font-size:12.5px; color:var(--up-muted); line-height:1.5; }
+    #uomsPlanModal.uomsplan--fixed-tiers .uomsplan__req,
+    #uomsPlanModal.uomsplan--fixed-tiers .uomsplan__rec { display:none; }
+    #uomsPlanModal .uomsplan__footer { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:14px 28px 20px; border-top:1px solid var(--up-border); }
+    #uomsPlanModal .uomsplan__summary { flex:1; min-width:220px; font-size:13.5px; line-height:1.45; }
+    #uomsPlanModal .uomsplan__summary strong { font-weight:750; }
+    #uomsPlanModal .uomsplan__summary .uomsplan__warn { display:block; margin-top:4px; color:var(--up-warn); }
+    #uomsPlanModal .uomsplan__alert { margin:0 0 12px; padding:10px 14px; border-radius:10px; background:var(--up-bad-bg); color:var(--up-bad); font-size:13.5px; }
+    #uomsPlanModal .uomsplan__alert ul { margin:6px 0 0; padding-left:18px; }
+    #uomsPlanModal .uomsplan__actions { display:flex; gap:10px; }
+    #uomsPlanModal .uomsplan__btn { padding:11px 20px; border-radius:10px; border:1px solid var(--up-border); background:#fff; color:var(--up-navy); font-size:14.5px; font-weight:650; cursor:pointer; }
+    #uomsPlanModal .uomsplan__btn:hover { background:var(--up-bg); }
+    #uomsPlanModal .uomsplan__btn--primary { background:var(--up-blue); border-color:var(--up-blue); color:#fff; }
+    #uomsPlanModal .uomsplan__btn--primary:hover { background:var(--up-blue-dark); }
+    #uomsPlanModal .uomsplan__btn[disabled] { opacity:.5; cursor:not-allowed; }
+    #uomsPlanModal .uomsplan__result, #uomsPlanModal .uomsplan__unavailable { padding:40px 28px; text-align:center; }
+    #uomsPlanModal .uomsplan__result h3, #uomsPlanModal .uomsplan__unavailable h3 { margin:0 0 8px; font-size:20px; }
+    #uomsPlanModal .uomsplan__result p, #uomsPlanModal .uomsplan__unavailable p { margin:0 auto 6px; max-width:520px; color:var(--up-muted); font-size:14.5px; line-height:1.5; }
+    #uomsPlanModal .uomsplan__result .uomsplan__tick { width:52px; height:52px; margin:0 auto 14px; border-radius:50%; background:var(--up-ok-bg); color:var(--up-ok); display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; }
+    @media (max-width:640px) {
+      #uomsPlanModal { padding:0; }
+      #uomsPlanModal .uomsplan__dialog { width:100%; max-height:100vh; height:100vh; border-radius:0; }
+      #uomsPlanModal .uomsplan__header { padding:18px 16px 6px; }
+      #uomsPlanModal .uomsplan__body { padding:6px 16px 16px; }
+      #uomsPlanModal .uomsplan__footer { padding:12px 16px 16px; }
+      #uomsPlanModal .uomsplan__actions { width:100%; }
+      #uomsPlanModal .uomsplan__actions .uomsplan__btn { flex:1; }
+      #uomsPlanModal h2 { font-size:20px; }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      #uomsPlanModal, #uomsPlanModal .uomsplan__dialog, #uomsPlanModal .uomsplan__card, #uomsPlanModal .uomsplan__pick { transition:none; }
+    }
+  </style>
+
+  <div class="uomsplan__backdrop" data-plan-close></div>
+
+  <div class="uomsplan__dialog" role="dialog" aria-modal="true"
+       aria-labelledby="uomsPlanTitle" aria-describedby="uomsPlanIntro" tabindex="-1">
+    <header class="uomsplan__header">
+      <div>
+        <p class="uomsplan__eyebrow">One organization plan · <strong>{{ modal.organization.name }}</strong></p>
+        <h2 id="uomsPlanTitle">{% if modal.is_plan_change %}Manage workspace billing{% else %}Choose a workspace plan{% endif %}</h2>
+        <p id="uomsPlanIntro" class="uomsplan__intro">
+          {% if modal.is_plan_change %}
+            Compare fixed workspace rates. Module access is selected and priced separately in workspace billing.
+          {% else %}
+            The workspace plan covers shared workspace services. Save {% for interval in modal.billing.intervals if interval.key == "yearly" %}{{ interval.discount_percent }}%{% endfor %} with yearly billing; configured modules do not change this plan price.
+          {% endif %}
+        </p>
+      </div>
+      <button type="button" class="uomsplan__close" data-plan-close aria-label="Close plans">&times;</button>
+    </header>
+
+    {% if modal.state == "available" %}
+      <div class="uomsplan__body" data-region="body">
+        <section class="uomsplan__workspace" aria-label="Workspace billing summary">
+          <h3>{{ modal.organization.scope_label }}</h3>
+          <p>This fixed plan keeps workspace services such as people and employees available. Optional business module access is billed separately for only the time remaining in the workspace plan.</p>
+          {% if modal.current_subscription and modal.pricing_changed %}
+            <p class="uomsplan__workspace-warning">Your saved plan details need a refresh. Prices below use the selected workspace tier.</p>
+          {% endif %}
+          {% if modal.organization.expired %}
+            <p class="uomsplan__workspace-warning">The free month has ended. Workspace access requires confirmed payment.</p>
+          {% endif %}
+        </section>
+
+        <fieldset class="uomsplan__billing" data-region="billing">
+          <legend class="uomsplan__visually-hidden">Billing interval</legend>
+        </fieldset>
+
+        <section class="uomsplan__req" aria-labelledby="uomsPlanReqTitle">
+          <h3 id="uomsPlanReqTitle">Tell us about your operation</h3>
+          <p class="uomsplan__req-sub">Adjust these to match what you expect to run. We'll recommend the lowest plan that covers it.</p>
+          <div class="uomsplan__fields" data-region="fields"></div>
+          <details class="uomsplan__more" data-region="more" hidden>
+            <summary>Add more detail (optional)</summary>
+            <div class="uomsplan__fields" data-region="more-fields"></div>
+          </details>
+        </section>
+
+        <div class="uomsplan__rec" data-region="recommendation" data-kind="neutral" role="status" aria-live="polite"></div>
+        <div class="uomsplan__plans" data-region="plans" role="list"></div>
+        <p class="uomsplan__footnote" data-region="footnote"></p>
+      </div>
+
+      <div class="uomsplan__result" data-region="result" role="status" hidden></div>
+
+      <footer class="uomsplan__footer" data-region="footer">
+        <div class="uomsplan__summary" data-region="summary" aria-live="polite"></div>
+        <div class="uomsplan__actions">
+          <button type="button" class="uomsplan__btn" data-plan-close>Cancel</button>
+          <button type="button" class="uomsplan__btn uomsplan__btn--primary" data-region="confirm" disabled>Choose a plan</button>
+        </div>
+      </footer>
+    {% else %}
+      <div class="uomsplan__body">
+        <div class="uomsplan__unavailable">
+          <h3>{% if modal.state == "unsupported" %}Module not supported yet{% else %}Not available yet{% endif %}</h3>
+          <p>{{ modal.message }}</p>
+        </div>
+      </div>
+      <footer class="uomsplan__footer">
+        <div class="uomsplan__summary"></div>
+        <div class="uomsplan__actions">
+          <button type="button" class="uomsplan__btn uomsplan__btn--primary" data-plan-close>Close</button>
+        </div>
+      </footer>
+    {% endif %}
+  </div>
+
+  <script type="application/json" id="uomsPlanData">{{ modal|tojson }}</script>
+</div>

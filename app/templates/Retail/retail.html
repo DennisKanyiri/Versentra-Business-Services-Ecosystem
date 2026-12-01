@@ -1,0 +1,549 @@
+<section id="retailPage" class="retail-module" data-permissions="{{ retail_permissions|tojson|forceescape }}">
+
+    <!-- ============ PARENT VIEW ============ -->
+    <div id="retailParentView" class="retail-view">
+
+        <div class="retail-header">
+            <div>
+                <div class="retail-breadcrumbs" id="parentBreadcrumbs">
+                    <span class="crumb current">Retail &amp; Commerce</span>
+                </div>
+                <h1 class="retail-title">Retail &amp; Commerce</h1>
+                <p class="retail-subtitle">All your retail units, at a glance</p>
+            </div>
+            <div class="retail-header-actions">
+                <button class="btn btn-secondary" id="btnInviteUser" data-retail-permission="canInviteUser">
+                    <i class="fa-solid fa-user-plus"></i> Invite User
+                </button>
+                <button class="btn btn-primary" id="btnAddUnit" data-retail-permission="canCreateUnit">
+                    <i class="fa-solid fa-plus"></i> Add Retail Unit
+                </button>
+            </div>
+        </div>
+
+        <div class="retail-cards-grid" id="overviewCards">
+            <!-- populated by JS -->
+        </div>
+
+        <div class="retail-section-header">
+            <h2>Retail Units</h2>
+        </div>
+
+        <div class="retail-units-grid" id="unitsGrid">
+            <!-- populated by JS -->
+        </div>
+
+        <div class="empty-state" id="unitsEmptyState" hidden>
+            <i class="fa-solid fa-store"></i>
+            <p>No retail units yet</p>
+            <button class="btn btn-primary" id="btnAddUnitEmpty" data-retail-permission="canCreateUnit">+ Add Retail Unit</button>
+        </div>
+    </div>
+
+
+    <!-- ============ RETAIL UNIT WORKSPACE ============ -->
+    <div id="retailUnitView" class="retail-view" hidden>
+
+        <div class="retail-breadcrumbs" id="unitBreadcrumbs">
+            <span class="crumb crumb-link" data-nav="parent">Retail &amp; Commerce</span>
+            <span class="crumb-sep">/</span>
+            <span class="crumb current" id="unitBreadcrumbName">Unit</span>
+        </div>
+
+        <div class="retail-header">
+            <div>
+                <h1 class="retail-title" id="unitTitle">Retail Unit</h1>
+                <p class="retail-subtitle" id="unitSubtitle">Location</p>
+            </div>
+            <div class="retail-header-actions">
+                <button class="btn btn-secondary" id="btnViewQr" data-retail-permission="canViewPayments">
+                    <i class="fa-solid fa-qrcode"></i> View payment QR
+                </button>
+            </div>
+        </div>
+
+        <div class="retail-tabs" id="unitTabs">
+            <button class="tab-btn active" data-tab="overview" data-retail-permission="canViewRetail">Overview</button>
+            <button class="tab-btn" data-tab="pos" data-retail-permission="canUsePos">POS</button>
+            <button class="tab-btn" data-tab="products" data-retail-permission="canViewProductsTab">Products</button>
+            <button class="tab-btn" data-tab="sales" data-retail-permission="canViewSales">Sales</button>
+            <button class="tab-btn" data-tab="customers" data-retail-permission="canViewCustomers">Customers</button>
+            <button class="tab-btn" data-tab="employees" data-retail-permission="canViewEmployees">Employees</button>
+            <button class="tab-btn" data-tab="attendance" data-retail-permission="canViewAttendance">Attendance</button>
+            <button class="tab-btn" data-tab="payments" data-retail-permission="canViewPayments">Payments</button>
+        </div>
+
+        <!-- OVERVIEW TAB -->
+        <div class="tab-panel active" data-panel="overview" data-retail-permission="canViewRetail">
+            <div class="retail-cards-grid" id="unitOverviewCards"></div>
+            <div class="retail-two-col">
+                <div class="retail-card">
+                    <h3>Recent Activity</h3>
+                    <ul class="activity-feed" id="unitActivityFeed"></ul>
+                </div>
+                <div class="retail-card">
+                    <h3>Low Stock</h3>
+                    <ul class="mini-list" id="unitLowStockList"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- POS TAB -->
+        <div class="tab-panel" data-panel="pos" data-retail-permission="canUsePos">
+            <div class="pos-layout">
+                <div class="pos-catalog">
+                    <input type="text" class="input" id="posSearch" placeholder="Search products...">
+                    <div class="pos-product-list" id="posProductList"></div>
+                </div>
+                <div class="pos-cart">
+                    <h3>Current Sale</h3>
+                    <div class="pos-cart-items" id="posCartItems">
+                        <p class="empty-hint">No items added yet</p>
+                    </div>
+                    <div class="pos-cart-total">
+                        <span>Total</span>
+                        <span id="posCartTotal">KSh 0</span>
+                    </div>
+                    <div class="pos-payment-methods" id="posPaymentMethods">
+                        <button class="pay-method-btn active" data-method="Cash">Cash</button>
+                        <button class="pay-method-btn" data-method="M-PESA">M-PESA</button>
+                        <button class="pay-method-btn" data-method="Other">Other</button>
+                    </div>
+                    <button class="btn btn-primary btn-block" id="btnCompleteSale" data-retail-permission="canUsePos">Complete Sale</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PRODUCTS TAB -->
+        <div class="tab-panel" data-panel="products" data-retail-permission="canViewProductsTab">
+            <div class="panel-toolbar">
+                <input type="text" class="input" id="productSearch" placeholder="Search products...">
+                <button class="btn btn-primary" id="btnAddProduct" data-retail-permission="canCreateProducts"><i class="fa-solid fa-plus"></i> Add Product</button>
+            </div>
+            <div class="table-wrap">
+                <table class="retail-table" id="productsTable">
+                    <thead>
+                        <tr>
+                            <th>Name</th><th>Category</th><th>Unit</th><th>Price</th><th>Stock</th><th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- SALES TAB -->
+        <div class="tab-panel" data-panel="sales" data-retail-permission="canViewSales">
+            <div class="table-wrap">
+                <table class="retail-table">
+                    <thead>
+                        <tr><th>Reference</th><th>Items</th><th>Total</th><th>Payment</th><th>Time</th></tr>
+                    </thead>
+                    <tbody id="salesTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- CUSTOMERS TAB -->
+        <div class="tab-panel" data-panel="customers" data-retail-permission="canViewCustomers">
+            <div class="panel-toolbar">
+                <div></div>
+                <button class="btn btn-primary" id="btnAddCustomer" data-retail-permission="canManageCustomers"><i class="fa-solid fa-plus"></i> Add Customer</button>
+            </div>
+            <div class="table-wrap">
+                <table class="retail-table">
+                    <thead><tr><th>Name</th><th>Phone</th><th>Total Spent</th><th>Last Visit</th></tr></thead>
+                    <tbody id="customersTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- EMPLOYEES TAB -->
+        <div class="tab-panel" data-panel="employees" data-retail-permission="canViewEmployees">
+            <div class="panel-toolbar">
+                <div></div>
+                <button class="btn btn-primary" id="btnAddEmployee" data-retail-permission="canCreateEmployees"><i class="fa-solid fa-plus"></i> Add Employee</button>
+            </div>
+            <div class="table-wrap">
+                <table class="retail-table">
+                    <thead><tr><th>Name</th><th>Role</th><th>Employment</th><th data-retail-permission="canViewPayroll">Payment</th><th data-retail-permission="canViewPayroll">Amount</th></tr></thead>
+                    <tbody id="employeesTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ATTENDANCE TAB -->
+        <div class="tab-panel" data-panel="attendance" data-retail-permission="canViewAttendance">
+            <div class="table-wrap">
+                <table class="retail-table">
+                    <thead><tr><th>Employee</th><th>Status</th><th>Clock In</th><th>Clock Out</th><th></th></tr></thead>
+                    <tbody id="attendanceTableBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PAYMENTS TAB -->
+        <div class="tab-panel" data-panel="payments" data-retail-permission="canViewPayments">
+            <div class="retail-two-col">
+                <div class="retail-card">
+                    <h3>Customer Payments</h3>
+                    <div class="table-wrap">
+                        <table class="retail-table">
+                            <thead><tr><th>Reference</th><th>Amount</th><th>Phone</th><th>Status</th></tr></thead>
+                            <tbody id="paymentsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="retail-card">
+                    <h3>Employee Payments</h3>
+                    <div id="employeePaymentsList" class="employee-payments-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ============ MODALS / DRAWERS ============ -->
+
+    <div class="modal-overlay" id="modalOverlay" hidden>
+
+        <div class="modal" id="modalAddUnit" hidden>
+            <div class="modal-header"><h3>Add Retail Unit</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <label>Business / unit name<input type="text" class="input" id="unitFormName"></label>
+                <label>Location<input type="text" class="input" id="unitFormLocation"></label>
+                <label>Address<input type="text" class="input" id="unitFormAddress"></label>
+                <label>Phone<input type="text" class="input" id="unitFormPhone"></label>
+                <label>Business type<input type="text" class="input" id="unitFormType" placeholder="Supermarket, Mini Mart..."></label>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-close>Cancel</button>
+                <button class="btn btn-primary" id="btnSaveUnit" data-retail-permission="canCreateUnit">Add Unit</button>
+            </div>
+        </div>
+
+        <div class="modal" id="modalInviteUser" hidden>
+            <div class="modal-header"><h3>Invite User</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <label>Name<input type="text" class="input" id="inviteFormName"></label>
+                <label>Phone or email<input type="text" class="input" id="inviteFormContact"></label>
+                <label>Retail unit
+                    <select class="input" id="inviteFormUnit"></select>
+                </label>
+                <label>Role
+                    <select class="input" id="inviteFormRole"></select>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-close>Cancel</button>
+                <button class="btn btn-primary" id="btnSaveInvite" data-retail-permission="canInviteUser">Send Invite</button>
+            </div>
+        </div>
+
+        <div class="modal" id="modalAddProduct" hidden>
+            <div class="modal-header"><h3>Add Product</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <label>Name<input type="text" class="input" id="productFormName"></label>
+                <label>Category<input type="text" class="input" id="productFormCategory"></label>
+                <label>Unit of measure
+                    <select class="input" id="productFormUom"></select>
+                </label>
+                <div class="input-row">
+                    <label>Selling price<input type="number" class="input" id="productFormPrice"></label>
+                    <label>Cost price<input type="number" class="input" id="productFormCost"></label>
+                </div>
+                <div class="input-row">
+                    <label data-retail-permission="canReceiveStock">Stock quantity<input type="number" class="input" id="productFormStock"></label>
+                    <label>Low stock threshold<input type="number" class="input" id="productFormThreshold" value="5"></label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-close>Cancel</button>
+                <button class="btn btn-primary" id="btnSaveProduct" data-retail-permission="canCreateProducts">Add Product</button>
+            </div>
+        </div>
+
+        <div class="modal" id="modalAddCustomer" hidden>
+            <div class="modal-header"><h3>Add Customer</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <label>Name<input type="text" class="input" id="customerFormName"></label>
+                <label>Phone<input type="text" class="input" id="customerFormPhone"></label>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-close>Cancel</button>
+                <button class="btn btn-primary" id="btnSaveCustomer" data-retail-permission="canManageCustomers">Add Customer</button>
+            </div>
+        </div>
+
+        <div class="modal" id="modalAddEmployee" hidden>
+            <div class="modal-header"><h3>Add Employee</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <label>Name<input type="text" class="input" id="employeeFormName"></label>
+                <label>Phone<input type="text" class="input" id="employeeFormPhone"></label>
+                <label>Role
+                    <select class="input" id="employeeFormRole"></select>
+                </label>
+                <label>Employment basis
+                    <select class="input" id="employeeFormBasis"></select>
+                </label>
+                <div class="input-row">
+                    <label data-retail-permission="canEditPayroll">Payment frequency
+                        <select class="input" id="employeeFormFrequency"></select>
+                    </label>
+                    <label data-retail-permission="canEditPayroll">Amount<input type="number" class="input" id="employeeFormAmount"></label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-close>Cancel</button>
+                <button class="btn btn-primary" id="btnSaveEmployee" data-retail-permission="canCreateEmployees">Add Employee</button>
+            </div>
+        </div>
+
+        <div class="modal" id="modalQr" hidden>
+            <div class="modal-header"><h3>Scan to pay</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body qr-modal-body">
+                <div class="qr-box" id="qrBox">
+                    <i class="fa-solid fa-qrcode"></i>
+                </div>
+                <p class="qr-business-name" id="qrBusinessName">Business Name</p>
+                <p class="qr-hint" id="qrHint">retail://pay/retail-001</p>
+            </div>
+        </div>
+
+        <div class="modal" id="modalStkPush" hidden>
+            <div class="modal-header"><h3 id="stkTitle">Pay with M-PESA</h3><button class="modal-close" data-close>&times;</button></div>
+            <div class="modal-body">
+                <div id="stkFormStep">
+                    <label>Amount (KSh)<input type="number" class="input" id="stkAmount" placeholder="500"></label>
+                    <label>Phone number<input type="text" class="input" id="stkPhone" placeholder="0722000000"></label>
+                    <button class="btn btn-primary btn-block" id="btnStkSend">Pay with M-PESA</button>
+                </div>
+                <div id="stkStatusStep" hidden>
+                    <div class="stk-status" id="stkStatus">
+                        <i class="fa-solid fa-circle-notch fa-spin"></i>
+                        <p>Waiting for confirmation on your phone...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+</section>
+
+<style>
+.retail-module {
+    --retail-primary: #2563eb;
+    --retail-primary-dark: #1d4ed8;
+    --retail-bg: #f7f8fa;
+    --retail-card-bg: #ffffff;
+    --retail-border: #e5e7eb;
+    --retail-text: #111827;
+    --retail-text-muted: #6b7280;
+    --retail-danger: #dc2626;
+    --retail-warning: #d97706;
+    --retail-success: #16a34a;
+    --retail-radius: 12px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--retail-text);
+    padding: 4px;
+    /*max-width: 1280px;*/
+    margin: 0 auto;
+}
+.retail-module [hidden] {
+    display: none !important;
+}
+
+.retail-module * { box-sizing: border-box; }
+
+.retail-view { animation: retailFadeIn .15s ease; }
+@keyframes retailFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.retail-breadcrumbs { font-size: 13px; color: var(--retail-text-muted); margin-bottom: 6px; }
+.retail-breadcrumbs .crumb-link { cursor: pointer; }
+.retail-breadcrumbs .crumb-link:hover { color: var(--retail-primary); text-decoration: underline; }
+.retail-breadcrumbs .current { color: var(--retail-text); font-weight: 600; }
+.crumb-sep { margin: 0 6px; }
+
+.retail-header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    flex-wrap: wrap; gap: 12px; margin-bottom: 22px;
+}
+.retail-title { font-size: 24px; font-weight: 700; margin: 4px 0 2px; }
+.retail-subtitle { color: var(--retail-text-muted); font-size: 14px; margin: 0; }
+.retail-header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.btn {
+    border: none; border-radius: 8px; padding: 10px 16px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all .15s ease;
+}
+.btn-primary { background: var(--retail-primary); color: #fff; }
+.btn-primary:hover { background: var(--retail-primary-dark); }
+.btn-secondary { background: #fff; color: var(--retail-text); border: 1px solid var(--retail-border); }
+.btn-secondary:hover { background: #f3f4f6; }
+.btn-block { width: 100%; justify-content: center; margin-top: 12px; }
+.btn-sm { padding: 6px 10px; font-size: 12.5px; }
+
+.retail-cards-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px; margin-bottom: 28px;
+}
+.stat-card {
+    background: var(--retail-card-bg); border: 1px solid var(--retail-border);
+    border-radius: var(--retail-radius); padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.03);
+}
+.stat-card .stat-label { font-size: 12.5px; color: var(--retail-text-muted); margin-bottom: 6px; }
+.stat-card .stat-value { font-size: 22px; font-weight: 700; }
+.stat-card .stat-icon { float: right; color: var(--retail-primary); opacity: .5; }
+
+.retail-section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.retail-section-header h2 { font-size: 16px; font-weight: 700; margin: 0; }
+
+.retail-units-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.unit-card {
+    background: var(--retail-card-bg); border: 1px solid var(--retail-border); border-radius: var(--retail-radius);
+    padding: 18px; cursor: pointer; transition: box-shadow .15s ease, transform .15s ease;
+}
+.unit-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,.06); transform: translateY(-1px); }
+.unit-card .unit-name { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.unit-card .unit-location { font-size: 13px; color: var(--retail-text-muted); margin-bottom: 12px; }
+.unit-card .unit-meta { display: flex; gap: 14px; font-size: 12.5px; color: var(--retail-text-muted); }
+.unit-badge {
+    display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+    background: #dcfce7; color: #15803d; margin-bottom: 10px;
+}
+
+.retail-tabs {
+    display: flex; gap: 4px; border-bottom: 1px solid var(--retail-border); margin: 18px 0 20px;
+    overflow-x: auto;
+}
+.tab-btn {
+    background: none; border: none; padding: 10px 14px; font-size: 13.5px; font-weight: 600;
+    color: var(--retail-text-muted); cursor: pointer; border-bottom: 2px solid transparent; white-space: nowrap;
+}
+.tab-btn.active { color: var(--retail-primary); border-bottom-color: var(--retail-primary); }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; animation: retailFadeIn .15s ease; }
+
+.retail-two-col { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; }
+.retail-card {
+    background: var(--retail-card-bg); border: 1px solid var(--retail-border);
+    border-radius: var(--retail-radius); padding: 18px;
+}
+.retail-card h3 { margin: 0 0 12px; font-size: 14.5px; }
+
+.activity-feed, .mini-list { list-style: none; margin: 0; padding: 0; }
+.activity-feed li, .mini-list li {
+    padding: 8px 0; border-bottom: 1px solid #f1f1f3; font-size: 13.5px; color: var(--retail-text);
+}
+.activity-feed li:last-child, .mini-list li:last-child { border-bottom: none; }
+.activity-feed .activity-time { color: var(--retail-text-muted); font-size: 12px; margin-right: 8px; }
+
+.table-wrap { overflow-x: auto; border: 1px solid var(--retail-border); border-radius: var(--retail-radius); }
+.retail-table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 480px; }
+.retail-table th {
+    text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .03em;
+    color: var(--retail-text-muted); padding: 10px 14px; background: #fafbfc; border-bottom: 1px solid var(--retail-border);
+}
+.retail-table td { padding: 12px 14px; border-bottom: 1px solid #f1f1f3; }
+.retail-table tr:last-child td { border-bottom: none; }
+
+.panel-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.input {
+    border: 1px solid var(--retail-border); border-radius: 8px; padding: 9px 12px; font-size: 13.5px;
+    width: 100%; background: #fff; color: var(--retail-text);
+}
+.input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.badge-success { background: #dcfce7; color: #15803d; }
+.badge-warning { background: #fef3c7; color: #b45309; }
+.badge-danger { background: #fee2e2; color: #b91c1c; }
+.badge-muted { background: #f3f4f6; color: #4b5563; }
+
+/* POS */
+.pos-layout { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+.pos-catalog { background: var(--retail-card-bg); border: 1px solid var(--retail-border); border-radius: var(--retail-radius); padding: 16px; }
+.pos-product-list { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow-y: auto; }
+.pos-product-row {
+    display: flex; justify-content: space-between; align-items: center; padding: 10px 12px;
+    border: 1px solid var(--retail-border); border-radius: 8px;
+}
+.pos-product-row .pos-product-name { font-weight: 600; font-size: 13.5px; }
+.pos-product-row .pos-product-price { color: var(--retail-text-muted); font-size: 12.5px; }
+.pos-add-btn {
+    width: 30px; height: 30px; border-radius: 8px; border: none; background: var(--retail-primary);
+    color: #fff; font-size: 16px; cursor: pointer;
+}
+.pos-cart { background: var(--retail-card-bg); border: 1px solid var(--retail-border); border-radius: var(--retail-radius); padding: 16px; height: fit-content; }
+.pos-cart-items { min-height: 60px; margin-bottom: 10px; }
+.pos-cart-item { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13.5px; }
+.pos-cart-item .cart-item-remove { color: var(--retail-danger); cursor: pointer; margin-left: 8px; }
+.pos-cart-total { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; padding: 10px 0; border-top: 1px solid var(--retail-border); }
+.pos-payment-methods { display: flex; gap: 8px; margin-top: 10px; }
+.pay-method-btn {
+    flex: 1; padding: 8px; border-radius: 8px; border: 1px solid var(--retail-border); background: #fff;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+}
+.pay-method-btn.active { background: var(--retail-primary); color: #fff; border-color: var(--retail-primary); }
+.empty-hint { color: var(--retail-text-muted); font-size: 13px; text-align: center; padding: 16px 0; }
+
+/* Modals */
+.modal-overlay {
+    position: fixed; inset: 0; background: rgba(17,24,39,.45); display: flex; align-items: center;
+    justify-content: center; z-index: 1000; padding: 16px;
+}
+.modal {
+    background: #fff; border-radius: 14px; width: 100%; max-width: 420px; max-height: 88vh; overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0,0,0,.2);
+}
+.modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--retail-border); }
+.modal-header h3 { margin: 0; font-size: 16px; }
+.modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--retail-text-muted); }
+.modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+.modal-body label { font-size: 13px; font-weight: 600; color: var(--retail-text-muted); display: flex; flex-direction: column; gap: 5px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--retail-border); }
+
+.qr-modal-body { align-items: center; text-align: center; }
+.qr-box {
+    width: 180px; height: 180px; border: 1px dashed var(--retail-border); border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: 64px; color: var(--retail-text);
+    background: #fafbfc;
+}
+.qr-business-name { font-weight: 700; margin: 12px 0 2px; }
+.qr-hint { color: var(--retail-text-muted); font-size: 12px; word-break: break-all; }
+
+.stk-status { text-align: center; padding: 20px 0; color: var(--retail-text-muted); }
+.stk-status i { font-size: 26px; color: var(--retail-primary); margin-bottom: 10px; }
+.stk-status.success i { color: var(--retail-success); }
+.stk-status.failed i { color: var(--retail-danger); }
+
+.employee-payments-list { display: flex; flex-direction: column; gap: 10px; }
+.emp-payment-row {
+    display: flex; justify-content: space-between; align-items: center; padding: 12px;
+    border: 1px solid var(--retail-border); border-radius: 10px;
+}
+.emp-payment-row .emp-name { font-weight: 700; font-size: 13.5px; }
+.emp-payment-row .emp-meta { font-size: 12px; color: var(--retail-text-muted); }
+
+.empty-state { text-align: center; padding: 60px 20px; color: var(--retail-text-muted); }
+.empty-state i { font-size: 32px; margin-bottom: 10px; opacity: .5; }
+
+.toast-container { position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 2000; }
+.toast {
+    background: #111827; color: #fff; padding: 12px 16px; border-radius: 8px; font-size: 13.5px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.2); animation: retailFadeIn .15s ease;
+}
+.toast.toast-error { background: var(--retail-danger); }
+.toast.toast-success { background: var(--retail-success); }
+
+@media (max-width: 800px) {
+    .retail-two-col, .pos-layout, .input-row { grid-template-columns: 1fr; }
+    .retail-module { padding: 14px; }
+    .retail-header { flex-direction: column; }
+    .retail-header-actions { width: 100%; }
+    .retail-header-actions .btn { flex: 1; justify-content: center; }
+}
+</style>

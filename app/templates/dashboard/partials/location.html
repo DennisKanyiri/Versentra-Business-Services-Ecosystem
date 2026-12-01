@@ -1,0 +1,746 @@
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+>
+
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js">
+</script>
+<div class="location_picker">
+
+    <div class="location_picker_header">
+
+        <div>
+
+            <h3>
+                <i class="fa-solid fa-location-dot"></i>
+
+                Select Location
+            </h3>
+
+            <p>
+                Search for a location or select the exact
+                position directly on the map.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <!-- SEARCH -->
+
+    <div class="location_search">
+        <i class="fa-solid fa-magnifying-glass"></i>
+        <input type="text" id="locationSearch" placeholder="Search town, area, landmark or address...">
+        <button type="button" id="searchLocationBtn">Search</button>
+    </div>
+
+    <!-- CURRENT LOCATION -->
+    <button type="button" class="current_location_btn" id="useCurrentLocation">
+        <i class="fa-solid fa-location-crosshairs"></i>
+        Use My Current Location
+    </button>
+
+    <!-- MAP -->
+    <div id="locationMap" class="location_map"></div>
+
+    <!-- SELECTED LOCATION -->
+    <div class="selected_location">
+        <div class="location_status_icon">
+            <i class="fa-solid fa-location-dot"></i>
+        </div>
+
+        <div class="location_information">
+            <strong>
+                Selected Location
+            </strong>
+
+            <span id="selectedAddress">
+                No location selected
+            </span>
+        </div>
+    </div>
+
+    <div>
+        <strong>Latitude:</strong>
+        <span id="latitude">
+            Not selected
+        </span>
+    </div>
+
+    <div>
+        <strong>Longitude:</strong>
+        <span id="longitude">
+            Not selected
+        </span>
+    </div>
+
+    
+    </div>
+
+
+    
+    <button
+        type="button"
+        id="clearLocationBtn">
+        Clear
+    </button>
+
+    <button
+        type="button"
+        id="saveLocationBtn"
+        disabled>
+        Set Location
+    </button>
+
+</div>
+
+<style>
+    /* =========================================
+   UOMS LOCATION PICKER
+========================================= */
+
+.location_picker{
+
+    width:100%;
+
+    background:#ffffff;
+
+    border:1px solid #e5e7eb;
+
+    border-radius:20px;
+
+    padding:24px;
+
+    box-sizing:border-box;
+
+}
+
+
+/* HEADER */
+
+.location_picker_header{
+
+    margin-bottom:20px;
+
+}
+
+.location_picker_header h3{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    margin:0 0 7px;
+
+    color:#101935;
+
+}
+
+.location_picker_header h3 i{
+
+    color:#2563eb;
+
+}
+
+.location_picker_header p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:14px;
+
+    line-height:1.6;
+
+}
+
+
+/* SEARCH */
+
+.location_search{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:10px;
+
+    padding:6px 8px 6px 15px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:14px;
+
+    background:#f8fafc;
+
+    transition:.25s;
+
+}
+
+.location_search:focus-within{
+
+    background:white;
+
+    border-color:#2563eb;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(37,99,235,.1);
+
+}
+
+.location_search > i{
+
+    color:#64748b;
+
+}
+
+.location_search input{
+
+    flex:1;
+
+    border:none;
+
+    outline:none;
+
+    background:transparent;
+
+    padding:10px 5px;
+
+    font-size:14px;
+
+}
+
+.location_search button{
+
+    border:none;
+
+    padding:10px 18px;
+
+    border-radius:10px;
+
+    background:#101935;
+
+    color:white;
+
+    cursor:pointer;
+
+    transition:.25s;
+
+}
+
+.location_search button:hover{
+
+    background:#2563eb;
+
+}
+
+
+/* CURRENT LOCATION */
+
+.current_location_btn{
+
+    margin:12px 0;
+
+    padding:10px 15px;
+
+    border:none;
+
+    border-radius:10px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+    cursor:pointer;
+
+    font-weight:600;
+
+    transition:.25s;
+
+}
+
+.current_location_btn:hover{
+
+    background:#dbeafe;
+
+}
+
+
+/* MAP */
+
+.location_map{
+
+    width:100%;
+
+    height:380px;
+
+    border-radius:16px;
+
+    overflow:hidden;
+
+    margin-top:10px;
+
+    border:1px solid #e2e8f0;
+
+}
+
+
+/* SELECTED LOCATION */
+
+.selected_location{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:14px;
+
+    padding:15px;
+
+    margin-top:15px;
+
+    background:#f8fafc;
+
+    border-radius:14px;
+
+}
+
+.location_status_icon{
+
+    width:42px;
+
+    height:42px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:12px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.location_information{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:4px;
+
+}
+
+.location_information strong{
+
+    color:#101935;
+
+    font-size:14px;
+
+}
+
+.location_information span{
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+
+/* COORDINATES */
+
+.coordinates_grid{
+
+    display:grid;
+
+    grid-template-columns:
+        1fr 1fr;
+
+    gap:15px;
+
+    margin-top:15px;
+
+}
+
+.coordinates_grid > div{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:6px;
+
+}
+
+.coordinates_grid label{
+
+    font-size:12px;
+
+    font-weight:600;
+
+    color:#475569;
+
+}
+
+.coordinates_grid input{
+
+    width:100%;
+
+    box-sizing:border-box;
+
+    padding:10px;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:10px;
+
+    background:#f8fafc;
+
+    color:#64748b;
+
+}
+
+
+/* Location Action Buttons */
+#clearLocationBtn,
+#saveLocationBtn {
+    padding: 11px 20px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s ease;
+}
+
+/* Clear button */
+#clearLocationBtn {
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+#clearLocationBtn:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+    border-color: #94a3b8;
+}
+
+/* Save button */
+#saveLocationBtn {
+    background: #2563eb;
+    color: white;
+    border: 1px solid #2563eb;
+    box-shadow: 0 5px 14px rgba(37, 99, 235, 0.2);
+}
+
+#saveLocationBtn:hover:not(:disabled) {
+    background: #1d4ed8;
+    transform: translateY(-1px);
+    box-shadow: 0 7px 18px rgba(37, 99, 235, 0.3);
+}
+
+/* Disabled save button */
+#saveLocationBtn:disabled {
+    background: #cbd5e1;
+    color: #64748b;
+    border-color: #cbd5e1;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+
+/* RESPONSIVE */
+
+@media(max-width:600px){
+
+    .location_picker{
+
+        padding:16px;
+
+    }
+
+    .location_map{
+
+        height:300px;
+
+    }
+
+    .coordinates_grid{
+
+        grid-template-columns:1fr;
+
+    }
+
+    .location_search{
+
+        flex-wrap:wrap;
+
+    }
+
+    .location_search input{
+
+        min-width:150px;
+
+    }
+
+    .location_search button{
+
+        width:100%;
+
+    }
+
+}
+
+/* =========================================
+   LOCATION MODAL OVERLAY
+========================================= */
+
+.location_modal_overlay {
+
+    position: fixed;
+
+    inset: 0;
+
+     z-index: 99999;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    padding: 25px;
+
+    background:
+        rgba(0, 0, 0, .55);
+
+    opacity: 0;
+
+    visibility: hidden;
+
+    transition:
+        opacity .3s ease,
+        visibility .3s ease;
+
+}
+
+
+/* Active */
+
+.location_modal_overlay.active {
+
+    opacity: 1;
+
+    visibility: visible;
+
+}
+
+
+/* =========================================
+   MODAL
+========================================= */
+
+.location_modal {
+
+    position: relative;
+
+    width: min(
+        100%,
+        1000px
+    );
+
+    max-height: 90vh;
+
+    background: white;
+
+    border-radius: 20px;
+
+    overflow: hidden;
+
+    box-shadow:
+        0 25px 70px
+        rgba(0,0,0,.25);
+
+    transform:
+        translateY(20px)
+        scale(.97);
+
+    transition:
+        transform .3s ease;
+
+}
+
+
+/* Active modal */
+
+.location_modal_overlay.active
+.location_modal {
+
+    transform:
+        translateY(0)
+        scale(1);
+
+}
+
+
+/* =========================================
+   HEADER
+========================================= */
+
+.location_modal_header {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    padding:
+        18px 22px;
+
+    border-bottom:
+        1px solid #edf0f4;
+
+    background: white;
+
+}
+
+
+.location_modal_header h3 {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 10px;
+
+    margin: 0;
+
+    color: #101935;
+
+}
+
+
+.location_modal_header h3 i {
+
+    color: #2563eb;
+
+}
+
+
+/* =========================================
+   CLOSE BUTTON
+========================================= */
+
+.location_modal_close {
+
+    width: 40px;
+
+    height: 40px;
+
+    border: none;
+
+    border-radius: 50%;
+
+    background: #f3f4f6;
+
+    color: #374151;
+
+    font-size: 26px;
+
+    line-height: 1;
+
+    cursor: pointer;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    transition:
+        .25s ease;
+
+}
+
+
+.location_modal_close:hover {
+
+    background: #ef4444;
+
+    color: white;
+
+    transform:
+        rotate(90deg);
+
+}
+
+
+/* =========================================
+   CONTENT
+========================================= */
+
+.location_modal_content {
+
+    max-height: calc(90vh - 80px);
+
+    overflow-y: auto;
+
+}
+
+
+/* =========================================
+   LOCATION MAP
+========================================= */
+
+.location_modal_content
+.location_map {
+
+    min-height: 400px;
+
+}
+
+
+/* =========================================
+   MOBILE
+========================================= */
+
+@media(max-width:768px) {
+
+    .location_modal_overlay {
+
+        padding: 10px;
+
+    }
+
+
+    .location_modal {
+
+        width: 100%;
+
+        max-height: 95vh;
+
+        border-radius: 16px;
+
+    }
+
+
+    .location_modal_content {
+
+        max-height:
+            calc(95vh - 80px);
+
+    }
+
+}
+</style>

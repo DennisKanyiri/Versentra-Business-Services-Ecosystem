@@ -1,0 +1,247 @@
+<div class="creation_form">
+
+    <div class="form_section_intro">
+
+        <div class="form_icon">
+
+            <i class="fa-solid fa-layer-group"></i>
+
+        </div>
+
+        <div>
+
+            <h3>More Creation Options</h3>
+
+            <p>
+                Explore additional ways to create and manage information.
+            </p>
+
+        </div>
+
+    </div>
+
+
+    <div class="more_create_grid">
+
+
+        <button
+            class="more_create_option"
+            onclick="createItem('record')">
+
+            <i class="fa-solid fa-file-circle-plus"></i>
+
+            <span>
+
+                <strong>Record</strong>
+
+                <small>
+                    Create an operational record
+                </small>
+
+            </span>
+
+        </button>
+
+
+        <button
+            class="more_create_option"
+            onclick="createItem('transaction')">
+
+            <i class="fa-solid fa-money-bill-transfer"></i>
+
+            <span>
+
+                <strong>Transaction</strong>
+
+                <small>
+                    Record a financial event
+                </small>
+
+            </span>
+
+        </button>
+
+
+        <button
+            class="more_create_option"
+            onclick="createItem('task')">
+
+            <i class="fa-solid fa-list-check"></i>
+
+            <span>
+
+                <strong>Task</strong>
+
+                <small>
+                    Assign a new task
+                </small>
+
+            </span>
+
+        </button>
+
+
+        <button
+            class="more_create_option"
+            onclick="createItem('contact')">
+
+            <i class="fa-solid fa-user-plus"></i>
+
+            <span>
+
+                <strong>Contact</strong>
+
+                <small>
+                    Add a person or organization
+                </small>
+
+            </span>
+
+        </button>
+
+    </div>
+
+</div>
+
+
+<style>
+
+.creation_form{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:20px;
+
+}
+
+.form_section_intro{
+
+    display:flex;
+
+    gap:15px;
+
+}
+
+.form_icon{
+
+    width:50px;
+
+    height:50px;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    border-radius:14px;
+
+    background:#eff6ff;
+
+    color:#2563eb;
+
+}
+
+.form_section_intro h3{
+
+    margin:0 0 5px;
+
+}
+
+.form_section_intro p{
+
+    margin:0;
+
+    color:#64748b;
+
+    font-size:13px;
+
+}
+
+.more_create_grid{
+
+    display:grid;
+
+    grid-template-columns:1fr 1fr;
+
+    gap:12px;
+
+}
+
+.more_create_option{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:12px;
+
+    padding:15px;
+
+    background:white;
+
+    border:1px solid #e2e8f0;
+
+    border-radius:14px;
+
+    cursor:pointer;
+
+    text-align:left;
+
+    transition:.25s;
+
+}
+
+.more_create_option:hover{
+
+    border-color:#2563eb;
+
+    background:#f8fbff;
+
+    transform:translateY(-2px);
+
+}
+
+.more_create_option > i{
+
+    color:#2563eb;
+
+    font-size:20px;
+
+}
+
+.more_create_option span{
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:3px;
+
+}
+
+.more_create_option strong{
+
+    color:#101935;
+
+}
+
+.more_create_option small{
+
+    color:#64748b;
+
+}
+
+@media(max-width:500px){
+
+    .more_create_grid{
+
+        grid-template-columns:1fr;
+
+    }
+
+}
+
+</style>

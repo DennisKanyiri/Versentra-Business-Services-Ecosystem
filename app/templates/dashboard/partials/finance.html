@@ -1,0 +1,931 @@
+<div class="uoms-finance">
+
+    <!-- =====================================================
+         HEADER
+    ====================================================== -->
+
+    <div class="finance-header">
+
+        <div>
+            <span class="finance-eyebrow">FINANCE</span>
+
+            <h1>Money</h1>
+
+            <p>
+                View, record and manage money coming into and
+                leaving your organization.
+            </p>
+        </div>
+
+        <button
+            type="button"
+            class="finance-primary-btn"
+            id="financeAddTransactionBtn">
+
+            <i class="fa-solid fa-plus"></i>
+
+            New transaction
+
+        </button>
+
+    </div>
+
+
+    <!-- =====================================================
+         SCOPE
+    ====================================================== -->
+
+    <section class="finance-scope">
+
+        <div class="scope-label">
+
+            <i class="fa-solid fa-layer-group"></i>
+
+            <span>Viewing finances for</span>
+
+        </div>
+
+        <select id="financeModuleSelect" aria-label="Filter by business domain">
+            <option value="">Entire organization</option>
+        </select>
+        <span id="financeSingleDomainLabel" hidden></span>
+
+        <select id="financeUnitSelect">
+
+            <option value="">
+                All operating units
+            </option>
+
+        </select>
+
+    </section>
+
+
+    <!-- =====================================================
+         SUMMARY
+    ====================================================== -->
+
+    <section class="finance-summary">
+
+        <div class="finance-card">
+
+            <span class="card-label">
+                Money in
+            </span>
+
+            <strong id="financeIncome">
+                KES 0
+            </strong>
+
+            <small>
+                Completed income
+            </small>
+
+        </div>
+
+
+        <div class="finance-card">
+
+            <span class="card-label">
+                Money out
+            </span>
+
+            <strong id="financeExpenses">
+                KES 0
+            </strong>
+
+            <small>
+                Payroll paid and costs recorded
+            </small>
+
+        </div>
+
+
+        <div class="finance-card">
+
+            <span class="card-label">
+                Balance
+            </span>
+
+            <strong id="financeBalance">
+                KES 0
+            </strong>
+
+            <small>
+                Income minus expenses
+            </small>
+
+        </div>
+
+
+        <div class="finance-card">
+
+            <span class="card-label">
+                Awaiting action
+            </span>
+
+            <strong id="financePending">
+                KES 0
+            </strong>
+
+            <small id="financePendingCount">
+                0 pending transactions
+            </small>
+
+        </div>
+
+    </section>
+
+    <p id="financeSummaryError" class="finance-error" role="alert" hidden></p>
+
+
+    <!-- =====================================================
+         QUICK ACTIONS
+    ====================================================== -->
+
+    <section class="finance-actions">
+
+        <button
+            type="button"
+            data-finance-filter="expense">
+
+            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+
+            Money out
+
+        </button>
+
+        <button
+            type="button"
+            data-finance-filter="income">
+
+            <i class="fa-solid fa-arrow-down"></i>
+
+            Money in
+
+        </button>
+
+        <button
+            type="button"
+            data-finance-filter="Pending">
+
+            <i class="fa-solid fa-clock"></i>
+
+            Awaiting approval
+
+        </button>
+
+        <button
+            type="button"
+            id="financePayrollBtn"
+            aria-pressed="false">
+
+            <i class="fa-solid fa-users"></i>
+
+            Employee payments
+
+        </button>
+
+    </section>
+
+
+    <!-- =====================================================
+         TRANSACTIONS
+    ====================================================== -->
+
+    <section class="finance-transactions">
+
+        <div class="section-heading">
+
+            <div>
+
+                <h2>Recent transactions</h2>
+
+                <p>
+                    See where money is coming from and where it is going.
+                </p>
+
+            </div>
+
+            <div class="transaction-filters">
+
+                <select id="financeTypeFilter">
+
+                    <option value="">
+                        All transactions
+                    </option>
+
+                    <option value="income">
+                        Money in
+                    </option>
+
+                    <option value="expense">
+                        Money out
+                    </option>
+
+                </select>
+
+
+                <select id="financeStatusFilter">
+
+                    <option value="">
+                        All statuses
+                    </option>
+
+                    <option value="Completed">
+                        Completed
+                    </option>
+
+                    <option value="Pending">Pending</option>
+                    <option value="Recorded">Recorded</option>
+                    <option value="Committed">Committed</option>
+                    <option value="Draft">Draft</option>
+                    <option value="Cancelled">Cancelled</option>
+
+                </select>
+
+            </div>
+
+        </div>
+
+
+        <div
+            class="transaction-list"
+            id="financeTransactionList">
+
+            <div class="finance-loading">
+                Loading transactions...
+            </div>
+
+        </div>
+
+    </section>
+
+
+    <!-- =====================================================
+         NEW TRANSACTION MODAL
+    ====================================================== -->
+
+    <div
+        class="finance-modal"
+        id="financeTransactionModal"
+        hidden>
+
+        <div class="finance-modal-box">
+
+            <div class="modal-header">
+
+                <div>
+
+                    <h2>New transaction</h2>
+
+                    <p>
+                        Record money entering or leaving the organization.
+                    </p>
+
+                </div>
+
+                <button
+                    type="button"
+                    class="modal-close"
+                    id="financeCloseModal">
+                    <i class="fa-solid fa-xmark"></i>
+
+                </button>
+
+            </div>
+
+
+            <form id="financeTransactionForm">
+
+                <div class="form-grid">
+
+                    <label>
+
+                        Transaction type
+
+                        <select
+                            name="type"
+                            required>
+
+                            <option value="expense">
+                                Money out
+                            </option>
+
+                            <option value="income">
+                                Money in
+                            </option>
+
+                        </select>
+
+                    </label>
+
+
+                    <label>
+
+                        Category
+
+                        <select
+                            name="category"
+                            required>
+
+                            <option value="Payroll">
+                                Employee salary
+                            </option>
+
+                            <option value="Casual Wages">
+                                Casual wages
+                            </option>
+
+                            <option value="Supplies">
+                                Supplies
+                            </option>
+
+                            <option value="Rent">
+                                Rent
+                            </option>
+
+                            <option value="Utilities">
+                                Utilities
+                            </option>
+
+                            <option value="Sales">
+                                Sales
+                            </option>
+
+                            <option value="School Fees">
+                                School fees
+                            </option>
+
+                            <option value="Other">
+                                Other
+                            </option>
+
+                        </select>
+
+                    </label>
+
+
+                    <label>
+
+                        Amount
+
+                        <input
+                            type="number"
+                            name="amount"
+                            min="0"
+                            step="0.01"
+                            required>
+
+                    </label>
+
+
+                    <label>
+
+                        Payment method
+
+                        <select name="method">
+
+                            <option>M-PESA</option>
+                            <option>Bank</option>
+                            <option>Cash</option>
+                            <option>Card</option>
+                            <option>Other</option>
+
+                        </select>
+
+                    </label>
+
+
+                    <label>
+
+                        Module
+
+                        <select
+                            name="module_id"
+                            id="financeFormModule"
+                            required>
+
+                            <option value="">
+                                Select module
+                            </option>
+
+                        </select>
+
+                    </label>
+
+
+                    <label>
+
+                        Operating unit
+
+                        <select
+                            name="unit_id"
+                            id="financeFormUnit"
+                            >
+
+                            <option value="">Organization-wide</option>
+
+                        </select>
+
+                    </label>
+
+
+                    <label class="full-width">
+
+                        Money from
+
+                        <input
+                            type="text"
+                            name="source"
+                            placeholder="Payer, organization, or source">
+
+                    </label>
+
+                    <label class="full-width">
+
+                        Money to
+
+                        <input
+                            type="text"
+                            name="destination"
+                            placeholder="Employee, supplier, property, or recipient">
+
+                    </label>
+
+                    <label>
+
+                        Transaction date
+
+                        <input
+                            type="date"
+                            name="date">
+
+                    </label>
+
+
+                    <label class="full-width">
+
+                        Description
+
+                        <textarea
+                            name="description"
+                            rows="3"
+                            placeholder="What is this transaction for?"
+                            required></textarea>
+
+                    </label>
+
+                </div>
+
+
+                <div class="modal-actions">
+
+                    <button
+                        type="button"
+                        class="finance-secondary-btn"
+                        id="financeCancelTransaction">
+
+                        Cancel
+
+                    </button>
+
+                    <button
+                        type="submit"
+                        class="finance-primary-btn">
+
+                        Save transaction
+
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<style>
+
+/* ============================================================
+   UOMS FINANCE
+============================================================ */
+
+.uoms-finance {
+    width: 100%;
+    color: #172033;
+}
+
+
+/* Header */
+
+.finance-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 24px;
+}
+
+.finance-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #667085;
+}
+
+.finance-header h1 {
+    margin: 5px 0;
+    font-size: 28px;
+}
+
+.finance-header p {
+    margin: 0;
+    color: #667085;
+}
+
+
+/* Buttons */
+
+.finance-primary-btn,
+.finance-secondary-btn,
+.finance-actions button {
+    border: 0;
+    border-radius: 9px;
+    padding: 10px 15px;
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.finance-primary-btn {
+    background: #172033;
+    color: white;
+}
+
+.finance-secondary-btn {
+    background: #eef1f5;
+    color: #172033;
+}
+
+
+/* Scope */
+
+.finance-scope {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 13px 15px;
+    background: #f7f8fa;
+    border: 1px solid #e6e9ee;
+    border-radius: 10px;
+    margin-bottom: 18px;
+}
+
+.scope-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: #667085;
+    font-size: 13px;
+}
+
+.finance-scope select {
+    padding: 8px 10px;
+    border: 1px solid #d9dde5;
+    border-radius: 7px;
+    background: white;
+}
+
+
+/* Summary */
+
+.finance-summary {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.finance-card {
+    padding: 18px;
+    border: 1px solid #e6e9ee;
+    border-radius: 12px;
+    background: white;
+}
+
+.card-label {
+    display: block;
+    font-size: 13px;
+    color: #667085;
+    margin-bottom: 7px;
+}
+
+.finance-card strong {
+    display: block;
+    font-size: 22px;
+    margin-bottom: 5px;
+}
+
+.finance-card small {
+    color: #8a93a3;
+}
+
+
+/* Actions */
+
+.finance-actions {
+    display: flex;
+    gap: 9px;
+    margin-bottom: 25px;
+}
+
+.finance-actions button {
+    background: white;
+    border: 1px solid #e1e5eb;
+    color: #344054;
+}
+
+.finance-actions button.is-active {
+    background: #eef2ff;
+    border-color: #9aaeff;
+    color: #273f9b;
+}
+
+.finance-actions button:focus-visible {
+    outline: 3px solid rgba(49, 93, 232, .2);
+    outline-offset: 2px;
+}
+
+
+/* Transactions */
+
+.finance-transactions {
+    background: white;
+    border: 1px solid #e6e9ee;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 18px;
+    border-bottom: 1px solid #e8ebef;
+}
+
+.section-heading h2 {
+    margin: 0 0 4px;
+    font-size: 17px;
+}
+
+.section-heading p {
+    margin: 0;
+    color: #667085;
+    font-size: 13px;
+}
+
+.transaction-filters {
+    display: flex;
+    gap: 8px;
+}
+
+.transaction-filters select {
+    border: 1px solid #d9dde5;
+    border-radius: 7px;
+    padding: 8px;
+}
+
+
+/* Transaction */
+
+.transaction-row {
+    display: grid;
+    grid-template-columns: 1.6fr 1fr 1fr 1fr auto;
+    gap: 15px;
+    align-items: center;
+    padding: 15px 18px;
+    border-bottom: 1px solid #edf0f3;
+}
+
+.transaction-row:last-child {
+    border-bottom: 0;
+}
+
+.transaction-title {
+    font-weight: 600;
+}
+
+.transaction-meta {
+    font-size: 12px;
+    color: #7b8492;
+    margin-top: 4px;
+}
+
+.transaction-amount {
+    font-weight: 700;
+}
+
+.money-in {
+    color: #16794c;
+}
+
+.money-out {
+    color: #b42318;
+}
+
+.transaction-status {
+    display: inline-block;
+    padding: 5px 8px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #eef1f5;
+}
+
+.status-completed {
+    color: #16794c;
+    background: #eaf8f1;
+}
+
+.status-pending, .status-committed, .status-draft {
+    color: #9a6700;
+    background: #fff7df;
+}
+
+.status-recorded {
+    color: #2459c4;
+    background: #edf4ff;
+}
+
+.status-cancelled {
+    color: #667085;
+    background: #eef1f5;
+}
+
+.transaction-flow {
+    margin-top: 4px;
+    color: #667085;
+    font-size: 12px;
+}
+
+.transaction-approve {
+    border: 0;
+    background: #172033;
+    color: white;
+    padding: 7px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+
+/* Modal */
+
+.finance-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, .45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 9999;
+    padding: 20px;
+}
+
+.finance-modal:not([hidden]) {
+    display: flex;
+}
+
+.finance-modal-box {
+    width: min(650px, 100%);
+    max-height: 90vh;
+    overflow-y: auto;
+    background: white;
+    border-radius: 14px;
+    padding: 22px;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.modal-header h2 {
+    margin: 0 0 5px;
+}
+
+.modal-header p {
+    margin: 0;
+    color: #667085;
+    font-size: 13px;
+}
+
+.modal-close {
+    border: 0;
+    background: transparent;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.form-grid label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.form-grid input,
+.form-grid select,
+.form-grid textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px;
+    border: 1px solid #d9dde5;
+    border-radius: 7px;
+    font: inherit;
+}
+
+.full-width {
+    grid-column: 1 / -1;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 9px;
+    margin-top: 20px;
+}
+
+.finance-loading {
+    padding: 30px;
+    text-align: center;
+    color: #667085;
+}
+
+.finance-empty {
+    padding: 35px;
+    text-align: center;
+    color: #667085;
+}
+
+.finance-error {
+    color: #b42318;
+    margin: -8px 0 16px;
+}
+
+
+/* Responsive */
+
+@media (max-width: 900px) {
+
+    .finance-summary {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .transaction-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .finance-header {
+        flex-direction: column;
+    }
+
+    .finance-scope,
+    .finance-actions,
+    .section-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .finance-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .full-width {
+        grid-column: auto;
+    }
+
+}
+
+</style>

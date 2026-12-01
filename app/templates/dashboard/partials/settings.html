@@ -1,0 +1,773 @@
+<!-- =========================================
+     UOMS SETTINGS
+========================================= -->
+
+<section class="settings_page">
+
+    {% if settings_is_owner %}
+    <div class="settings_header">
+        <button class="save_settings_btn" id="saveSettings">
+            <i class="fa-solid fa-check"></i>
+            Save Changes
+        </button>
+    </div>
+    {% endif %}
+
+    <div class="settings_layout">
+
+        <!-- =====================================
+             SETTINGS NAVIGATION
+        ====================================== -->
+
+        <aside class="settings_sidebar">
+
+            {% if settings_is_owner %}
+            <button class="settings_nav_item active"
+                    data-settings="general">
+
+                <i class="fa-solid fa-sliders"></i>
+
+                <span>
+                    <strong>General</strong>
+                    <small>Workspace preferences</small>
+                </span>
+
+            </button>
+
+
+            <button class="settings_nav_item"
+                    data-settings="organization">
+
+                <i class="fa-solid fa-building"></i>
+
+                <span>
+                    <strong>Organization</strong>
+                    <small>Business information</small>
+                </span>
+
+            </button>
+
+
+            <button class="settings_nav_item"
+                    data-settings="notifications">
+
+                <i class="fa-regular fa-bell"></i>
+
+                <span>
+                    <strong>Notifications</strong>
+                    <small>Alerts & communication</small>
+                </span>
+
+            </button>
+
+            {% endif %}
+
+            <button class="settings_nav_item{% if not settings_is_owner %} active{% endif %}"
+                    data-settings="security">
+
+                <i class="fa-solid fa-shield-halved"></i>
+
+                <span>
+                    <strong>Security</strong>
+                    <small>Account protection</small>
+                </span>
+
+            </button>
+
+
+            <button class="settings_nav_item"
+                    data-settings="appearance">
+
+                <i class="fa-solid fa-palette"></i>
+
+                <span>
+                    <strong>Appearance</strong>
+                    <small>Interface preferences</small>
+                </span>
+
+            </button>
+
+
+            {% if settings_is_owner %}
+            <button class="settings_nav_item"
+                    data-settings="localization">
+
+                <i class="fa-solid fa-globe"></i>
+
+                <span>
+                    <strong>Localization</strong>
+                    <small>Language & regional settings</small>
+                </span>
+
+            </button>
+
+
+            <button class="settings_nav_item"
+                    data-settings="modules">
+
+                <i class="fa-solid fa-cubes"></i>
+
+                <span>
+                    <strong>Modules</strong>
+                    <small>Manage active modules</small>
+                </span>
+
+            </button>
+
+
+            <button class="settings_nav_item"
+                    data-settings="billing">
+
+                <i class="fa-solid fa-credit-card"></i>
+
+                <span>
+                    <strong>Billing</strong>
+                    <small>Plans & payments</small>
+                </span>
+
+            </button>
+
+            {% endif %}
+
+        </aside>
+
+
+        <!-- =====================================
+             SETTINGS CONTENT
+        ====================================== -->
+
+        <div class="settings_content">
+            <div id="settingsPanels">
+
+
+            {% if settings_is_owner %}
+            <!-- ================================
+                 GENERAL
+            ================================= -->
+
+            <div class="settings_panel active"
+                 data-panel="general">
+
+                <div class="panel_title">
+
+                    <h2>General Preferences</h2>
+
+                    <p>
+                        Customize how UOMS behaves across your workspace.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="form_group">
+                        <label for="dashboardView">Dashboard View</label>
+                        <select id="dashboardView" {% if not settings_is_owner %}disabled{% endif %}>
+                            <option value="single_domain" {% if not settings_modules %}disabled{% endif %} {% if settings_dashboard_view == 'single_domain' %}selected{% endif %}>Single business domain</option>
+                            {% if settings_is_owner %}
+                            <option value="multi_domain" {% if settings_dashboard_view == 'multi_domain' %}selected{% endif %}>Multi-business domains</option>
+                            {% endif %}
+                        </select>
+                        <p class="settings_help">{% if settings_is_owner %}Choose whether sign-in opens one business module or the multi-business workspace home. This view applies only to your account and does not change other users' module access.{% else %}Your dashboard opens the business module associated with your assigned access.{% endif %}</p>
+                    </div>
+
+                    <div class="form_group" id="singleDomainModuleGroup" hidden>
+                        <label for="singleDomainModule">Business module to keep active</label>
+                        <select id="singleDomainModule" {% if not settings_is_owner %}disabled{% endif %}>
+                            {% for module in settings_modules %}
+                            <option value="{{ module.id }}">{{ module.name }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if settings_modules|length > 1 %}
+                        <label class="settings_confirm"><input type="checkbox" id="confirmSingleDomain"> Confirm this single-module view applies only to your account; other users' modules remain enabled.</label>
+                        {% endif %}
+                    </div>
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-arrows-rotate"></i>
+
+                            <div>
+
+                                <h3>Auto Refresh</h3>
+
+                                <p>
+                                    Automatically refresh dashboard
+                                    information.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox"
+                                   id="autoRefresh"
+                                   checked>
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-chart-line"></i>
+
+                            <div>
+
+                                <h3>Show Dashboard Statistics</h3>
+
+                                <p>
+                                    Display operational summaries and
+                                    performance statistics.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox" checked>
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- ================================
+                 ORGANIZATION
+            ================================= -->
+
+            <div class="settings_panel"
+                 data-panel="organization">
+
+                <div class="panel_title">
+
+                    <h2>Organization</h2>
+
+                    <p>
+                        Manage your organization's identity and information.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="form_group">
+
+                        <label>Workspace name</label>
+
+                        <input type="text"
+                               value="{{ organization.name|e }}"
+                               id="organizationName"
+                               {% if not settings_is_owner %}disabled{% endif %}>
+
+                    </div>
+
+
+                    <div class="form_group">
+
+                        <label>Business type</label>
+
+                        <select id="organizationBusinessType"
+                                {% if not settings_is_owner %}disabled{% endif %}>
+                            <option value="" {% if organization.business_type not in settings_business_types %}selected{% endif %}>Select type</option>
+                            {% for business_type in settings_business_types %}
+                            <option value="{{ business_type|e }}" {% if organization.business_type == business_type %}selected{% endif %}>{{ business_type }}</option>
+                            {% endfor %}
+                        </select>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <!-- ================================
+                 LOCATION
+            ================================= -->
+
+            <div class="settings_panel"
+                 data-panel="location"
+                 hidden>
+
+                <div class="panel_title">
+
+                    <h2>Location & Geolocation</h2>
+
+                    <p>
+                        Control how UOMS identifies and uses your
+                        organization's geographical location.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="location_banner">
+
+                        <div class="location_icon">
+
+                            <i class="fa-solid fa-location-crosshairs"></i>
+
+                        </div>
+
+                        <div>
+
+                            <h3>Automatic Location Detection</h3>
+
+                            <p>
+                                Allow UOMS to automatically detect your
+                                current location using your device's
+                                geolocation service.
+                            </p>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox"
+                                   id="enableGeolocation">
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+
+                    <div class="location_status"
+                         id="locationStatus">
+
+                        <i class="fa-solid fa-circle-info"></i>
+
+                        <span>
+                            Location has not been detected.
+                        </span>
+
+                    </div>
+
+
+                    <div class="location_grid">
+
+                        <div class="form_group">
+
+                            <label>Latitude</label>
+
+                            <input type="text"
+                                   id="latitude"
+                                   readonly>
+
+                        </div>
+
+
+                        <div class="form_group">
+
+                            <label>Longitude</label>
+
+                            <input type="text"
+                                   id="longitude"
+                                   readonly>
+
+                        </div>
+
+
+                        <div class="form_group">
+
+                            <label>Accuracy</label>
+
+                            <input type="text"
+                                   id="locationAccuracy"
+                                   readonly>
+
+                        </div>
+
+                    </div>
+
+
+                    <button class="secondary_btn"
+                            id="detectLocation">
+
+                        <i class="fa-solid fa-location-crosshairs"></i>
+
+                        Detect My Location
+
+                    </button>
+
+                </div>
+
+            </div>
+
+
+            <!-- ================================
+                 NOTIFICATIONS
+            ================================= -->
+
+            <div class="settings_panel"
+                 data-panel="notifications">
+
+                <div class="panel_title">
+
+                    <h2>Notifications</h2>
+
+                    <p>
+                        Control alerts and notifications from UOMS.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-regular fa-envelope"></i>
+
+                            <div>
+
+                                <h3>Email Notifications</h3>
+
+                                <p>
+                                    Receive important system updates
+                                    through email.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox" id="notificationEmail" checked>
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+
+                            <div>
+
+                                <h3>System Alerts</h3>
+
+                                <p>
+                                    Receive warnings about important
+                                    operational events.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox" id="notificationSystemAlerts" checked>
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-mobile-screen"></i>
+
+                            <div>
+
+                                <h3>Push Notifications</h3>
+
+                                <p>
+                                    Receive real-time notifications
+                                    on supported devices.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="switch">
+
+                            <input type="checkbox" id="notificationPush">
+
+                            <span></span>
+
+                        </label>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {% endif %}
+            <!-- ================================
+                 SECURITY
+            ================================= -->
+
+            <div class="settings_panel{% if not settings_is_owner %} active{% endif %}"
+                 data-panel="security">
+
+                <div class="panel_title">
+
+                    <h2>Security</h2>
+
+                    <p>
+                        {% if settings_is_owner %}
+                        Protect your account and organizational data.
+                        {% else %}
+                        Protect your account.
+                        {% endif %}
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-lock"></i>
+
+                            <div>
+
+                                <h3>Two-Factor Authentication</h3>
+
+                                <p>Configure an authenticator app. A code is not required on the sign-in page.</p>
+
+                            </div>
+
+                        </div>
+
+                        <button class="secondary_btn" id="configureTwoFactor" type="button">Configure</button>
+
+                    </div>
+
+
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-key"></i>
+
+                            <div>
+
+                                <h3>Password</h3>
+
+                                <p>
+                                    Update your account password.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <button class="secondary_btn" id="changePassword" type="button">Change Password</button>
+
+                    </div>
+
+
+                    {% if settings_is_owner %}
+                    <div class="setting_row">
+
+                        <div class="setting_info">
+
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+
+                            <div>
+
+                                <h3>Remember Me</h3>
+
+                                <p>
+                                    Keep this browser signed in for 30 days.
+                                </p>
+
+                            </div>
+
+                        </div>
+
+                        <label class="settings_remember">
+                            <input type="checkbox" id="rememberMe" {% if settings_preference and settings_preference.remember_me %}checked{% endif %}>
+                            Keep me signed in on this device for 30 days
+                        </label>
+
+                    </div>
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+
+            <!-- ================================
+                 APPEARANCE
+            ================================= -->
+
+            <div class="settings_panel"
+                 data-panel="appearance">
+
+                <div class="panel_title">
+
+                    <h2>Appearance</h2>
+
+                    <p>
+                        Personalize the UOMS interface.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="theme_options">
+
+                        <button class="theme_option active"
+                                data-theme="light">
+
+                            <i class="fa-solid fa-sun"></i>
+
+                            <span>Light</span>
+
+                        </button>
+
+
+                        <button class="theme_option"
+                                data-theme="dark">
+
+                            <i class="fa-solid fa-moon"></i>
+
+                            <span>Dark</span>
+
+                        </button>
+
+
+                        <button class="theme_option"
+                                data-theme="system">
+
+                            <i class="fa-solid fa-desktop"></i>
+
+                            <span>System</span>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            {% if settings_is_owner %}
+            <!-- ================================
+                 LOCALIZATION
+            ================================= -->
+
+            <div class="settings_panel"
+                 data-panel="localization">
+
+                <div class="panel_title">
+
+                    <h2>Localization</h2>
+
+                    <p>
+                        Configure language, currency, timezone,
+                        and regional preferences.
+                    </p>
+
+                </div>
+
+
+                <div class="settings_card">
+
+                    <div class="form_group">
+
+                        <label>Language</label>
+
+                        <select disabled>
+
+                            <option>English</option>
+
+                            <option>Swahili</option>
+
+                        </select>
+
+                    </div>
+
+
+                    <div class="form_group">
+
+                        <label>Currency</label>
+
+                        <select disabled>
+
+                            <option>KES - Kenyan Shilling</option>
+
+                            <option>USD - US Dollar</option>
+
+                            <option>EUR - Euro</option>
+
+                        </select>
+
+                    </div>
+
+
+                    <div class="form_group">
+
+                        <label>Timezone</label>
+
+                        <select disabled>
+
+                            <option>Africa/Nairobi</option>
+
+                            <option>America/Chicago</option>
+
+                            <option>UTC</option>
+
+                        </select>
+
+                    </div>
+                    </div>
+                </div>
+
+
+            {% endif %}
+            </div>
+            <div id="settingsSubview" hidden></div>
+        </div>
+    </div>
+
+</section>
