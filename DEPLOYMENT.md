@@ -67,12 +67,19 @@ remove or rewrite user data in a migration without a deliberate, reviewed data
 conversion and a verified backup. The initial baseline is intentionally
 irreversible; restore a backup to roll back that baseline.
 
-Attach a persistent disk mounted at `/var/data`, then set
-`UOMS_UPLOAD_ROOT=/var/data/uoms`. Property images remain served through their
-existing real-estate static URLs from a link into that disk; construction files
-use the private `construction` directory on it. Existing uploads must be copied
-to the matching directories before cutover. Render's normal service filesystem
-is ephemeral, so do not leave this variable empty for a production deployment.
+For a temporary deployment test before provisioning a disk, set
+`UOMS_UPLOAD_ROOT=/opt/render/project/src/instance/uoms`. This stores uploads
+inside the deployed source tree, which is writable for this test but ephemeral:
+uploads can disappear on redeploy or instance replacement. Do not use this path
+for production data.
+
+For production storage, attach a persistent disk mounted at `/var/data`, then
+set `UOMS_UPLOAD_ROOT=/var/data/uoms`. Property images remain served through
+their existing real-estate static URLs from a link into that disk; construction
+files use the private `construction` directory on it. Before switching from the
+temporary path, copy any test uploads to the matching directories on the disk.
+Render's normal service filesystem is ephemeral, so do not leave the temporary
+path in place for production data.
 
 Use the database's internal connection string for `DATABASE_URL`. The app
 converts Render's `postgresql://` URL to the installed psycopg 3 driver. A
@@ -91,7 +98,7 @@ Set these in Render's service Environment page, not in GitHub:
 | `UOMS_ENV` | Set to `production`; this enables secure session cookies and disables development OTP logging. |
 | `UOMS_SECRET_KEY` | Stable random secret of at least 32 characters used to sign sessions and mobile tokens. Do not rotate casually; existing sessions and tokens will be invalidated. |
 | `DATABASE_URL` | Render PostgreSQL internal connection string. |
-| `UOMS_UPLOAD_ROOT` | `/var/data/uoms` when the disk above is attached. |
+| `UOMS_UPLOAD_ROOT` | Temporary test: `/opt/render/project/src/instance/uoms`. Production: `/var/data/uoms` with a disk mounted at `/var/data`. |
 | `INTEGRATION_ENCRYPTION_KEY` | Stable Fernet key used to encrypt persisted Daraja credentials and STK credential snapshots. Back it up securely; replacing it makes stored encrypted values unreadable. |
 | `PUBLIC_BASE_URL` | The public HTTPS Render URL or configured custom domain, without a trailing slash. |
 | `DARAJA_CALLBACK_TOKEN` | At least 32 random characters; it protects the provider callback path. |
