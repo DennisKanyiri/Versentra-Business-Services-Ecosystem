@@ -16,7 +16,12 @@ def load_app_config(database_uri):
     environment = _value("UOMS_ENV", "development").casefold()
     if environment not in {"development", "production"}:
         raise RuntimeError("UOMS_ENV must be either development or production.")
-    configured_database_uri = _value("DATABASE_URL") or database_uri
+    # DATABASE_URL is the preferred deployment setting (and Render's usual
+    # PostgreSQL variable name). Accept SQLALCHEMY_DATABASE_URI as a
+    # compatibility alias for deployments that already use Flask's config
+    # key as their environment variable.
+    database_env_uri = _value("DATABASE_URL") or _value("SQLALCHEMY_DATABASE_URI")
+    configured_database_uri = database_env_uri or database_uri
     if configured_database_uri.startswith("postgres://"):
         configured_database_uri = "postgresql://" + configured_database_uri[len("postgres://"):]
     if configured_database_uri.startswith("postgresql://"):
@@ -24,10 +29,14 @@ def load_app_config(database_uri):
         # so the app does not silently depend on the legacy psycopg2 driver.
         configured_database_uri = "postgresql+psycopg://" + configured_database_uri[len("postgresql://"):]
     if environment == "production":
-        if not _value("DATABASE_URL"):
-            raise RuntimeError("DATABASE_URL must point to the production PostgreSQL database.")
+        if not database_env_uri:
+            raise RuntimeError(
+                "DATABASE_URL (or SQLALCHEMY_DATABASE_URI) must point to the production PostgreSQL database."
+            )
         if not configured_database_uri.startswith("postgresql+psycopg://"):
-            raise RuntimeError("Production DATABASE_URL must use PostgreSQL.")
+            raise RuntimeError(
+                "The production database environment variable must use PostgreSQL."
+            )
         if len(_value("UOMS_SECRET_KEY")) < 32:
             raise RuntimeError("UOMS_SECRET_KEY must contain at least 32 characters in production.")
 

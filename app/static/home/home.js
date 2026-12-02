@@ -258,6 +258,12 @@ function initializeHome() {
             hideMessage(otpMessage);
             showRegStep("otp");
             otpInput.focus();
+          } else if (state === "delivery_unavailable") {
+            showMessage(
+              emailMessage,
+              "We couldn't send the verification email. Please try again later.",
+              "error"
+            );
           } else {
             showMessage(emailMessage, "Something went wrong. Please try again.", "error");
           }

@@ -97,7 +97,7 @@ Set these in Render's service Environment page, not in GitHub:
 | --- | --- |
 | `UOMS_ENV` | Set to `production`; this enables secure session cookies and disables development OTP logging. |
 | `UOMS_SECRET_KEY` | Stable random secret of at least 32 characters used to sign sessions and mobile tokens. Do not rotate casually; existing sessions and tokens will be invalidated. |
-| `DATABASE_URL` | Render PostgreSQL internal connection string. |
+| `DATABASE_URL` | Preferred name for the Render PostgreSQL internal connection string. Existing deployments may use `SQLALCHEMY_DATABASE_URI` instead; if both are set, `DATABASE_URL` takes precedence. |
 | `UOMS_UPLOAD_ROOT` | Temporary test: `/opt/render/project/src/instance/uoms`. Production: `/var/data/uoms` with a disk mounted at `/var/data`. |
 | `INTEGRATION_ENCRYPTION_KEY` | Stable Fernet key used to encrypt persisted Daraja credentials and STK credential snapshots. Back it up securely; replacing it makes stored encrypted values unreadable. |
 | `PUBLIC_BASE_URL` | The public HTTPS Render URL or configured custom domain, without a trailing slash. |
@@ -130,7 +130,7 @@ restored; the temporary three-minute testing override is disabled.
 OTP delivery also requires provider configuration before those flows are
 usable in production:
 
-- Email verification: `RESEND_API_KEY` and `RESEND_FROM_EMAIL`.
+- Email verification: `RESEND_API_KEY` and `RESEND_FROM_EMAIL` (a verified sender address/domain in Resend). The API key alone is insufficient.
 - Mobile SMS and WhatsApp: the relevant `TWILIO_*` variables.
 - Optional chatbot: `OPENAI_API_KEY` and `OPENAI_MODEL`.
 
