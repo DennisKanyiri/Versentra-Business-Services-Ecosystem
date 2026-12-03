@@ -1,178 +1,128 @@
-<style>
-    .public-home {
-        color: #17243b;
-        margin: 0 auto;
-        max-width: 1180px;
-        padding: clamp(24px, 5vw, 64px);
-    }
-
-    .public-home-header,
-    .public-home-actions,
-    .public-home-footer {
-        align-items: center;
-        display: flex;
-        gap: 16px;
-    }
-
-    .public-home-header,
-    .public-home-footer {
-        justify-content: space-between;
-    }
-
-    .public-home a {
-        color: inherit;
-    }
-
-    .public-home-actions a {
-        border: 1px solid #d5deea;
-        border-radius: 8px;
-        padding: 10px 16px;
-        text-decoration: none;
-    }
-
-    .public-home-actions .public-home-register {
-        background: #1d6b58;
-        border-color: #1d6b58;
-        color: #fff;
-    }
-
-    .public-home-hero {
-        margin: 80px auto;
-        max-width: 760px;
-        text-align: center;
-    }
-
-    .public-home-hero h1 {
-        font-size: clamp(2.2rem, 6vw, 4rem);
-        line-height: 1.1;
-        margin: 0 0 20px;
-    }
-
-    .public-home-section {
-        margin: 72px 0;
-        text-align: center;
-    }
-
-    .public-home-grid {
-        display: grid;
-        gap: 18px;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        margin-top: 28px;
-        text-align: left;
-    }
-
-    .public-home-card {
-        border: 1px solid #e0e6ee;
-        border-radius: 12px;
-        padding: 22px;
-    }
-
-    .public-home-card p,
-    .public-home-footer p {
-        color: #617087;
-        line-height: 1.6;
-    }
-
-    .public-home-footer {
-        border-top: 1px solid #e0e6ee;
-        color: #617087;
-        flex-wrap: wrap;
-        margin-top: 80px;
-        padding-top: 22px;
-    }
-
-    .public-home-footer p {
-        margin: 4px 0 0;
-    }
-
-    .public-home-footer nav {
-        display: flex;
-        gap: 16px;
-    }
-
-    @media (max-width: 680px) {
-        .public-home-header,
-        .public-home-footer {
-            align-items: flex-start;
-            flex-direction: column;
-        }
-
-        .public-home-grid {
-            grid-template-columns: 1fr;
-        }
-    }
-</style>
-
 <div class="page_content">
-    <div class="public-home">
-        <header class="public-home-header">
-            <a href="{{ url_for('home.home') }}" aria-label="UOMS home"><strong>UOMS</strong></a>
-            <nav class="public-home-actions" aria-label="Account">
-                <a href="{{ url_for('home.home') }}" data-action="open-login">Sign in</a>
-                <a class="public-home-register" href="{{ url_for('home.home') }}" data-action="open-register">Register</a>
-            </nav>
-        </header>
+    <section class="modules_overview">
+        <div class="section_title">
+            <h2>Your Active Modules</h2>
+        </div>
+        <div class="modules_container">
+            <div class="module_grid" id="moduleGrid">
+                <button class="module_nav" id="scrollLeft">
+                    <i class="fa-solid fa-chevron-left"></i>
+                </button>
+                {% for module in user_modules %}
+                <div class="module_card">
+                    <div class="module_icon">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
 
-        <section class="public-home-hero">
-            <h1>One platform for the way your business works.</h1>
-            <p>UOMS brings teams, information, and everyday operations together in one flexible workspace.</p>
-        </section>
+                    <h3>{{ module.name }}</h3>
 
-        <section class="public-home-section" aria-labelledby="public-home-domains">
-            <h2 id="public-home-domains">Built for different kinds of work</h2>
-            <p>Support your organization without being limited to a single industry.</p>
-            <div class="public-home-grid">
-                <article class="public-home-card">
-                    <h3>Property and rentals</h3>
-                    <p>Coordinate properties, tenants, leases, and related services.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>Retail and commerce</h3>
-                    <p>Organize sales, stock, customer activity, and daily operations.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>Agriculture and production</h3>
-                    <p>Keep work, resources, and teams connected.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>Construction and projects</h3>
-                    <p>Coordinate projects, resources, and records in one workspace.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>Services and business operations</h3>
-                    <p>Support people, customers, documents, and everyday processes.</p>
-                </article>
+                    {% if module.status == "Configured" %}
+                        <p>Operational and ready for use.</p>
+                        <button onclick="openModule('{{ module.name }}', '{{module.status}}')"><i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            Open Module
+                        </button>
+
+                    {% elif module.status == "Not Configured" %}
+                        <p>Configuration is required before this module can be activated.</p>
+                            <button onclick="openModule('{{ module.name }}', '{{module.status}}')"><i class="fa-solid fa-sliders"></i>
+                                Configure Module
+                            </button>
+
+                    {% elif module.status.value == "Maintenance" %}
+                        <p>Currently undergoing maintenance and will be available once servicing is complete.</p>
+                        <button onclick="openModule('{{ module.name }}', '{{module.status.value}}')"><i class="fa-solid fa-screwdriver-wrench"></i>
+                            View Status
+                        </button>
+
+                    {% endif %}
+                    <!--button onclick="openModule('{{ module }}')">Open Module</button-->
+                </div>
+
+                {% endfor %}
+                {% if show_module_browse %}
+                <div class="module_card module_browse_card">
+                    <div class="module_icon">
+                        <i class="fa-solid fa-cubes"></i>
+                    </div>
+                    <h3>Browse Modules</h3>
+                    <p>Add or manage the business modules available to your workspace.</p>
+                    <button type="button" onclick="openModuleMarketplace()">
+                        <i class="fa-solid fa-arrow-right"></i>
+                        Browse Modules
+                    </button>
+                </div>
+                {% endif %}
+                <button class="module_nav" id="scrollRight">
+                    <i class="fa-solid fa-chevron-right"></i>
+                </button>
             </div>
-        </section>
+        </div>
+    </section>
 
-        <section class="public-home-section" aria-labelledby="public-home-how">
-            <h2 id="public-home-how">How it works</h2>
-            <div class="public-home-grid">
-                <article class="public-home-card">
-                    <h3>1. Set up your workspace</h3>
-                    <p>Choose the areas and tools that fit the way your organization works.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>2. Bring your team together</h3>
-                    <p>Connect people, information, and processes in one shared place.</p>
-                </article>
-                <article class="public-home-card">
-                    <h3>3. Manage work with clarity</h3>
-                    <p>Keep everyday activity organized as your needs grow and change.</p>
-                </article>
-            </div>
-        </section>
+    <section class="operations">
+        <div class="ops_card">
+            <h3>Pending Approvals</h3>
+            <h1>{{ home_metrics.pending_approvals if home_metrics.pending_approvals is not none else "N/A" }}</h1>
+        </div>
+        <div class="ops_card">
+            <h3>Recent Transactions</h3>
+            <h1>{{ home_metrics.recent_transactions if home_metrics.recent_transactions is not none else "N/A" }}</h1>
+        </div>
+        <div class="ops_card">
+            <h3>Reports Generated</h3>
+            <h1>{{ home_metrics.reports_generated if home_metrics.reports_generated is not none else "N/A" }}</h1>
+        </div>
+        <div class="ops_card">
+            <h3>System Alerts</h3>
+            <h1>{{ home_metrics.system_alerts if home_metrics.system_alerts is not none else "N/A" }}</h1>
+        </div>
+    </section>
 
-        <footer class="public-home-footer">
-            <div>
-                <strong>UOMS</strong>
-                <p>One flexible platform for connected operations.</p>
+    <section class="alerts">
+        <h2>Notifications & Alerts</h2>
+        {% for notification in workspace_notifications %}
+        <div class="alert_item">
+            <strong>{{ notification.event_type|replace('.', ' ')|title }}</strong>
+            <p>{{ notification.message }}</p>
+            <time datetime="{{ notification.created_at.isoformat() }}">
+                {{ notification.created_at.strftime('%b %d, %Y %H:%M') }}
+            </time>
+        </div>
+        {% else %}
+        <div class="alert_item">No recent notifications.</div>
+        {% endfor %}
+    </section>
+
+    <section class="activity_section">
+        <div class="activity_header">
+            <h2>Recent Activities</h2>
+            <input
+            type="text"
+            placeholder="Search activities..."
+            id="searchInput">
+        </div>
+        {% for activity in recent_activities %}
+        <div class="activity_card">
+            <div class="activity_icon {{ activity.activity_type }}">
+                {{ activity.icon }}
             </div>
-            <nav aria-label="Footer">
-                <a href="{{ url_for('home.home') }}#support">Support</a>
-                <a href="{{ privacy_url|default('#', true) }}">Privacy</a>
-                <a href="{{ terms_url|default('#', true) }}">Terms</a>
-            </nav>
-        </footer>
-    </div>
+            <div class="activity_details">
+                <h3>{{ activity.title }}</h3>
+                <p>{{ activity.description }}</p>
+                <div class="activity_meta">
+                    <span>{{ activity.module }}</span>
+                    <span>{{ activity.created_at.strftime('%b %d, %Y %H:%M') }}</span>
+                    <span class="activity_user">By {{ activity.created_by }}</span>
+                </div>
+            </div>
+            <button class="view_btn">View</button>
+        </div>
+        {% else %}
+        <div class="activity_card">
+            <div class="activity_details">
+                <p>No recent activity.</p>
+            </div>
+        </div>
+        {% endfor %}
+    </section>
 </div>

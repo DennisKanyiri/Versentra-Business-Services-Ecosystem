@@ -7,8 +7,11 @@ from ..models.core.users import User
 from ..models.core.organizations import BUSINESS_TYPES, Organization, ManagementScope
 from ..models.core.organization_modules import OrganizationModule
 from ..models.core.modules import Module, ModuleStatus
+from ..models.core.calendar_event import CalendarEvent
 from ..models.core.branches import Branch
 from ..models.core.employees import Employee
+from ..models.core.finance_transaction import FinanceTransaction
+from ..models.core.saved_report import SavedReport
 from .. import db
 from .billing import get_workspace_billing_context, get_workspace_billing_state
 from ..services.workspace_billing_access import (
@@ -51,7 +54,137 @@ from sqlalchemy.exc import SQLAlchemyError, IntegrityError
 
 
 dashboard_bp = Blueprint("dashboard", __name__, static_folder="../static/dashboard", template_folder="../templates/dashboard")
-recent_activities = []
+
+
+def _dashboard_home_data(organization_id):
+    transactions = FinanceTransaction.query.filter_by(
+        organization_id=organization_id,
+    ).options(
+        joinedload(FinanceTransaction.module),
+        joinedload(FinanceTransaction.created_by),
+    ).order_by(
+        FinanceTransaction.created_at.desc(),
+        FinanceTransaction.id.desc(),
+    ).limit(10).all()
+    reports = SavedReport.query.filter_by(
+        organization_id=organization_id,
+    ).options(
+        joinedload(SavedReport.module),
+        joinedload(SavedReport.created_by),
+    ).order_by(
+        SavedReport.created_at.desc(),
+        SavedReport.id.desc(),
+    ).limit(10).all()
+    calendar_events = CalendarEvent.query.filter_by(
+        organization_id=organization_id,
+    ).options(
+        joinedload(CalendarEvent.module),
+        joinedload(CalendarEvent.created_by),
+    ).order_by(
+        CalendarEvent.created_at.desc(),
+        CalendarEvent.id.desc(),
+    ).limit(10).all()
+    workspace_notifications = WorkspaceNotification.query.filter_by(
+        organization_id=organization_id,
+    ).order_by(
+        WorkspaceNotification.created_at.desc(),
+        WorkspaceNotification.id.desc(),
+    ).limit(10).all()
+
+    actor_ids = {
+        notification.actor_user_id
+        for notification in workspace_notifications
+        if notification.actor_user_id is not None
+    }
+    notification_actors = {}
+    if actor_ids:
+        notification_actors = dict(
+            User.query.with_entities(User.id, User.name).filter(
+                User.id.in_(actor_ids),
+                User.organization_id == organization_id,
+            ).all()
+        )
+
+    activities = []
+    for transaction in transactions:
+        activities.append({
+            "title": "{} transaction".format(transaction.transaction_type.title()),
+            "description": transaction.description,
+            "module": transaction.module.name if transaction.module else "Finance",
+            "activity_type": "finance",
+            "icon": "💳",
+            "created_by": transaction.created_by.name if transaction.created_by else "System",
+            "created_at": transaction.created_at,
+        })
+    for report in reports:
+        activities.append({
+            "title": report.title,
+            "description": "{} report for {}.".format(
+                report.report_type.replace("_", " ").title(),
+                report.scope_label,
+            ),
+            "module": report.module.name if report.module else "Reports",
+            "activity_type": "report",
+            "icon": "📊",
+            "created_by": report.created_by.name if report.created_by else "System",
+            "created_at": report.created_at,
+        })
+    for event in calendar_events:
+        activities.append({
+            "title": event.title,
+            "description": event.description,
+            "module": event.module.name if event.module else "Calendar",
+            "activity_type": "calendar",
+            "icon": "📅",
+            "created_by": event.created_by.name if event.created_by else "System",
+            "created_at": event.created_at,
+        })
+    for notification in workspace_notifications:
+        activities.append({
+            "title": notification.event_type.replace(".", " ").title(),
+            "description": notification.message,
+            "module": "Workspace",
+            "activity_type": "notification",
+            "icon": "🔔",
+            "created_by": notification_actors.get(notification.actor_user_id, "System"),
+            "created_at": notification.created_at,
+        })
+    activities.sort(key=lambda activity: activity["created_at"], reverse=True)
+
+    return {
+        "home_metrics": {
+            "pending_approvals": FinanceTransaction.query.filter_by(
+                organization_id=organization_id,
+            ).filter(
+                db.func.lower(FinanceTransaction.status) == "pending",
+            ).count(),
+            "recent_transactions": FinanceTransaction.query.filter_by(
+                organization_id=organization_id,
+            ).count(),
+            "reports_generated": SavedReport.query.filter_by(
+                organization_id=organization_id,
+            ).count(),
+            "system_alerts": WorkspaceNotification.query.filter_by(
+                organization_id=organization_id,
+            ).count(),
+        },
+        "workspace_notifications": workspace_notifications[:5],
+        "recent_activities": activities[:10],
+    }
+
+
+def _empty_dashboard_home_data():
+    return {
+        "home_metrics": {
+            "pending_approvals": None,
+            "recent_transactions": None,
+            "reports_generated": None,
+            "system_alerts": None,
+        },
+        "workspace_notifications": [],
+        "recent_activities": [],
+    }
+
 
 def get_dashboard_modules(organization_id, user=None):
     modules = []
@@ -398,7 +531,7 @@ def reply_to_customer_message_api(conversation_id):
 @dashboard_bp.route("/dashboard", methods=["GET", "POST"])
 #@login_required
 def dashboard():
-    global recent_activities, user_modules
+    global user_modules
     #user_modules = current_user.modules
     if request.method == "POST":
         return jsonify({"status": "error", "message": "Unknown dashboard action."}), 400
@@ -422,85 +555,6 @@ def dashboard():
         preference,
     )
 
-    recent_activities = [
-       {
-        "title": "New Tenant Added",
-        "description":"John Mwangi was registered under Apartment A-12.",
-        "module": "Rental Management",
-        "activity_type": "rental",
-        "icon": "🏠",
-        "created_by": "Dennis",
-        "created_at": "10 minutes ago"
-    },
-
-    {
-        "title": "Inventory Updated",
-
-        "description":
-        "50 bags of fertilizer added to stock.",
-
-        "module": "Inventory",
-
-        "activity_type": "inventory",
-
-        "icon": "📦",
-
-        "created_by": "Store Manager",
-
-        "created_at": "30 minutes ago"
-    },
-
-    {
-        "title": "Farm Activity Logged",
-
-        "description":
-        "Pruning activity completed in Avocado Section B.",
-
-        "module": "Farm Management",
-
-        "activity_type": "farm",
-
-        "icon": "🌱",
-
-        "created_by": "Field Officer",
-
-        "created_at": "1 hour ago"
-    },
-
-    {
-        "title": "Payment Received",
-
-        "description":
-        "Monthly rent payment received from Mary Wanjiku.",
-
-        "module": "Payments",
-
-        "activity_type": "payment",
-
-        "icon": "💰",
-
-        "created_by": "System",
-
-        "created_at": "2 hours ago"
-    },
-
-    {
-        "title": "Monthly Report Generated",
-
-        "description":
-        "April operational report successfully generated.",
-
-        "module": "Reports",
-
-        "activity_type": "report",
-
-        "icon": "📊",
-
-        "created_by": "Administrator",
-
-        "created_at": "Today"
-    }
-    ]
     initial_view = "home"
     selected_module = None
 
@@ -534,9 +588,18 @@ def dashboard():
             selected_module["id"],
         )
 
+    home_data = (
+        (
+            _dashboard_home_data(org)
+            if workspace_owner
+            else _empty_dashboard_home_data()
+        )
+        if initial_view == "home" and not show_billing_entry and not selected_module
+        else {}
+    )
+
     return render_template(
         "dashboard.html",
-        recent_activities=recent_activities if workspace_owner else [],
         user_modules=user_modules,
         user=user,
         organization=organization,
@@ -565,6 +628,7 @@ def dashboard():
             )
         ),
         workspace_permissions=dashboard_permissions,
+        **home_data,
     )
 
 
@@ -581,11 +645,13 @@ def dashboard_home_content():
     if not billing_workspace["has_subscription"]:
         return jsonify({"status": "error", "message": "Workspace billing must be active before loading the dashboard home."}), 402
 
+    home_data = _dashboard_home_data(user.organization_id)
+
     return render_template(
         "dashboard/partials/home.html",
         user_modules=modules,
-        recent_activities=recent_activities,
         show_module_browse=is_initial_workspace_owner(user),
+        **home_data,
     )
 
 
