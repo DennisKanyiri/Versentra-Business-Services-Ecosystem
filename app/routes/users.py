@@ -573,6 +573,20 @@ def sync_builtin_role_permissions():
             ).all()
             continue
 
+        # The workspace owner is the bootstrap role used during registration.
+        # Preserve any additional permissions, but restore missing baseline
+        # permissions if a legacy or partially seeded row already has a bundle.
+        if role_code == "owner":
+            existing_codes = {permission.code for permission in role.permissions}
+            missing_codes = set(permission_codes) - existing_codes
+            if missing_codes:
+                role.permissions.extend(
+                    CorePermission.query.filter(
+                        CorePermission.code.in_(missing_codes)
+                    ).all()
+                )
+            continue
+
         # Existing installations already have a populated Property Manager
         # bundle. Add the two newly supported customer-message permissions
         # without resetting any other role permissions or overrides.

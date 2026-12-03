@@ -54,6 +54,7 @@ def reg_config():
         role = roles.Role.query.filter_by(
             code="owner",
             module_id=None,
+            organization_id=None,
             is_system=True
         ).first()
 

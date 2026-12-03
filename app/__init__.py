@@ -379,6 +379,21 @@ def seed_reference_data(app):
                         is_system=True,
                     )
                 )
+            elif code == "owner" and (
+                role.module_id is not None
+                or role.organization_id is not None
+                or not role.is_system
+                or role.status != RoleStatus.ACTIVE
+            ):
+                # Role codes are globally unique, so a malformed legacy
+                # `owner` row would otherwise prevent creation of the
+                # canonical global owner role and make workspace signup fail.
+                role.name = name
+                role.description = description
+                role.status = RoleStatus.ACTIVE
+                role.module_id = None
+                role.organization_id = None
+                role.is_system = True
 
         # --------------------------------------------------------
         # Module roles
