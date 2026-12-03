@@ -58,7 +58,11 @@ def reg_config():
         ).first()
 
         if role is None:
-            flash("The workspace owner role is unavailable. Please try again.")
+            flash(
+                "Workspace setup is not ready yet. Please contact the administrator "
+                "to finish system setup, then try again.",
+                "error",
+            )
             return redirect(url_for("setup.reg_config"))
 
         # ---------------------------------------------------------

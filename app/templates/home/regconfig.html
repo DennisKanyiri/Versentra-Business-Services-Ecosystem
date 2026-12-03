@@ -51,6 +51,19 @@
 
     <form id="setupForm" method="POST">
 
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="setup_alerts" aria-live="assertive">
+                    {% for category, message in messages %}
+                        <div class="setup_alert setup_alert--{{ category|e }}" role="alert">
+                            <i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i>
+                            <span>{{ message }}</span>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
 
         <!-- =====================================================
              STEP 1 — OWNER INFORMATION
