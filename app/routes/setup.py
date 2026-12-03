@@ -58,13 +58,13 @@ def reg_config():
             is_system=True
         ).first()
 
-        if role is None:
+        """if role is None:
             flash(
                 "Workspace setup is not ready yet. Please contact the administrator "
                 "to finish system setup, then try again.",
                 "error",
             )
-            return redirect(url_for("setup.reg_config"))
+            return redirect(url_for("setup.reg_config"))"""
 
         # ---------------------------------------------------------
         # Create Organization
