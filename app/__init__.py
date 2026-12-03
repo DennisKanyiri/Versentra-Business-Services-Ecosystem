@@ -2285,7 +2285,8 @@ def create_app():
     os.makedirs(db_dir, exist_ok=True)
 
     final = os.path.join(db_dir, "database.sqlite")
-    database_url = os.environ.get("DATABASE_URL", "").strip()
+    #database_url = os.environ.get("DATABASE_URL", "").strip()
+    database_url = "postgresql://midversile_db_user:j3dawJE41ERvXUhLnqS7gZBOPKpTyYPk@dpg-dc7ho68n74is73b8pd50-a.oregon-postgres.render.com/midversile_db"
     environment = os.environ.get("UOMS_ENV", "development").strip().casefold()
     if database_url:
         selected_database_uri = database_url

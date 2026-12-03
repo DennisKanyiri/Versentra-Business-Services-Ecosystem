@@ -178,9 +178,13 @@ def home():
 
                 otp = secrets.randbelow(900000) + 100000
                 try:
-                    send_registration_otp(email, otp)
+                    email_sent = send_registration_otp(email, otp)
                 except Exception:
                     current_app.logger.exception("Unable to deliver registration verification email.")
+                    return jsonify({"state": "delivery_unavailable"}), 503
+
+                if not email_sent:
+                    current_app.logger.error("Registration verification email was not accepted by the mail server.")
                     return jsonify({"state": "delivery_unavailable"}), 503
 
                 session["reg_otp"] = str(otp)
