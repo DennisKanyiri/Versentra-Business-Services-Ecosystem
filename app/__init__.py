@@ -2285,7 +2285,20 @@ def create_app():
     os.makedirs(db_dir, exist_ok=True)
 
     final = os.path.join(db_dir, "database.sqlite")
-    app.config.update(load_app_config(f"sqlite:///{final}"))
+    database_url = os.environ.get("DATABASE_URL", "").strip()
+    environment = os.environ.get("UOMS_ENV", "development").strip().casefold()
+    if database_url:
+        selected_database_uri = database_url
+    elif environment == "production":
+        raise RuntimeError(
+            "DATABASE_URL must be configured in production; refusing to fall back to SQLite."
+        )
+    else:
+        selected_database_uri = f"sqlite:///{final}"
+
+    # The factory selects the database. The config loader normalizes and
+    # validates that URI without replacing it from another environment value.
+    app.config.update(load_app_config(selected_database_uri))
 
     secret_key = app.config.get("UOMS_SECRET_KEY")
     if not secret_key and app.config.get("UOMS_ENV") == "production":
