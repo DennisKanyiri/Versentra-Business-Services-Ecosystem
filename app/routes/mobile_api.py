@@ -560,8 +560,8 @@ def _phone_lookup_variants(phone):
     return variants
 
 
-def _send_mobile_otp(phone, code):
-    return send_mobile_otp(phone, code)
+def _send_mobile_otp(phone, code, email):
+    return send_mobile_otp(phone, code, email)
 
 
 def _mobile_user_json(user):
@@ -604,6 +604,7 @@ def request_phone_otp():
     if mode == "login":
         if user is None or user.status != "active":
             return _error("No account uses this phone number. Register first.", 404)
+        email = user.email
     else:
         full_name = data.get("full_name")
         email = data.get("email")
@@ -638,7 +639,7 @@ def request_phone_otp():
     challenge.expires_at = datetime.utcnow() + timedelta(minutes=10)
     try:
         db.session.commit()
-        _send_mobile_otp(phone, code)
+        _send_mobile_otp(phone, code, email)
     except Exception:
         db.session.rollback()
         failed_challenge = MobileOtpChallenge.query.filter_by(phone=phone).first()

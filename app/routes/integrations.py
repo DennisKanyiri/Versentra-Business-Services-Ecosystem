@@ -1,12 +1,5 @@
 """Central provider boundary for OTP, WhatsApp, Daraja callbacks and chat."""
 
-####################################
-import os
-import smtplib
-from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
-####################################
-
 import base64
 import hashlib
 import hmac
@@ -46,8 +39,12 @@ def send_registration_otp(email, code, ttl_minutes=10):
     return _send_registration_otp(email, code)
 
 
-def send_mobile_otp(phone, code):
-    return _send_mobile_otp(phone, code)
+def send_mobile_otp(phone, code, email=None):
+    """Temporarily deliver mobile sign-in codes to the account email."""
+    if not isinstance(email, str) or not email.strip():
+        raise ValueError("An account email is required to deliver the verification code.")
+    # Replace with _send_mobile_otp(phone, code) when SMS delivery is configured.
+    return send_registration_otp(email.strip(), code)
 
 
 def _allowed_callback_ip():
