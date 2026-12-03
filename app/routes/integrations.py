@@ -43,34 +43,7 @@ _STOP_WORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}
 
 def send_registration_otp(email, code, ttl_minutes=10):
     #print(f"Dennis: {code} (expires in {ttl_minutes} minutes)")
-    smtp_user = os.environ.get("SMTP_USER")  # e.g. info@midversile.com
-    smtp_host = "smtp.gmail.com"
-    smtp_pass = os.environ.get("SMTP_PASS").replace(" ", "") # Use a secure method to store and retrieve this
-    #return True, print(f"SMTP_USER: {smtp_user}, SMTP_PASS: {smtp_pass}")  # Debugging line
-
-    msg = EmailMessage()
-    msg["From"] = f"Midversile <{smtp_user}>"
-    msg["To"] = email
-    msg["Subject"] = "Your Midversile verification code"
-    msg["Date"] = formatdate(localtime=True)
-    msg["Message-ID"] = make_msgid(domain="midversile.com")
-    msg["Reply-To"] = smtp_user
-    msg.set_content(
-        f"Your verification code is {code}.\n"
-        f"It expires in {ttl_minutes} minutes. "
-        "If you did not request this, you can ignore this email."
-    )
-
-    try:
-        with smtplib.SMTP(smtp_host, 587, timeout=15) as server:
-            server.starttls()
-            server.login(smtp_user, smtp_pass)
-            server.send_message(msg)
-        print("done sending email")
-        return True
-    except (smtplib.SMTPException, OSError):
-        return False  # don't log the code or the password
-    #return _send_registration_otp(email, code)
+    return _send_registration_otp(email, code)
 
 
 def send_mobile_otp(phone, code):
