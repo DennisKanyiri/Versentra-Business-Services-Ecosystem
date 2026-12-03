@@ -42,9 +42,10 @@ _STOP_WORDS = {"STOP", "STOPALL", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"}
 
 
 def send_registration_otp(email, code, ttl_minutes=10):
-    smtp_user = os.environ["SMTP_USER"]  # e.g. info@midversile.com
+    #return True, print(f"Dennis: {code} (expires in {ttl_minutes} minutes)")
+    smtp_user = os.environ.get("SMTP_USER")  # e.g. info@midversile.com 
     smtp_host = "smtp.gmail.com"
-    smtp_pass = os.environ.get("SMTP_PASS") # Use a secure method to store and retrieve this
+    smtp_pass = os.environ.get("SMTP_PASS").replace(" ", "") # Use a secure method to store and retrieve this
 
     msg = EmailMessage()
     msg["From"] = f"Midversile <{smtp_user}>"
@@ -64,6 +65,7 @@ def send_registration_otp(email, code, ttl_minutes=10):
             server.starttls()
             server.login(smtp_user, smtp_pass)
             server.send_message(msg)
+        #print("done sending email")
         return True
     except (smtplib.SMTPException, OSError):
         return False  # don't log the code or the password
