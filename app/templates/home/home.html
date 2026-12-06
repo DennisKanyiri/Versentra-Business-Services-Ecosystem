@@ -28,16 +28,6 @@
     "capabilities": ["Tenants & leases", "Rent collection", "Maintenance requests", "Multi-property portfolios"]
   },
   {
-    "icon": "🛍️", "name": "Retail & Commerce",
-    "description": "Manage inventory, sales, customers, suppliers, and point of sale.",
-    "capabilities": ["Point of sale", "Inventory & stock", "Customer accounts", "Supplier management"]
-  },
-  {
-    "icon": "🏨", "name": "Hospitality",
-    "description": "Manage hotels, bookings, guests, rooms, and related services.",
-    "capabilities": ["Room bookings", "Guest profiles", "Service requests", "Front-desk operations"]
-  },
-  {
     "icon": "🏗️", "name": "Construction",
     "description": "Manage projects, contractors, materials, budgets, and site activities.",
     "capabilities": ["Project tracking", "Material & supplier records", "Budgets", "Site activity logs"]
@@ -46,33 +36,27 @@
 
 {% set future_domains = future_domains|default([
   "Agriculture", "Manufacturing", "Warehousing", "Fleet & Transport",
-  "Healthcare", "Education", "Equipment & Assets", "Projects & Contracts"
+  "Healthcare", "Education", "Equipment & Assets", "Projects & Contracts", "Retail & Sales", "Hospitality & Events"
 ], true) %}
 
 {% set plans = plans|default([
   {
-    "name": "Free Trial", "price": None, "period": "1 month", "highlight": false,
-    "description": "Full taste of UOMS with no commitment.",
-    "features": ["Core UOMS access", "1 business module", "Up to 5 users", "Email support"],
-    "cta_label": "Start free trial", "cta_action": "trial"
+    "name": "Basic", "price": 700, "annual_price": 7000, "period": "month", "highlight": false,
+    "description": "A practical start for small teams managing daily operations.",
+    "features": ["Up to 3 staff users", "Up to 50 linked customers", "500 messages per month", "Up to 15 operating units", "Customer mobile app linking", "Standard reports"],
+    "cta_label": "Start free month", "cta_action": "trial"
   },
   {
-    "name": "Starter", "price": None, "period": "per month", "highlight": false,
-    "description": "For small businesses running day-to-day operations.",
-    "features": ["1–2 modules", "Up to 15 users", "Standard reports", "Email support"],
-    "cta_label": "Talk to us", "cta_action": "contact"
+    "name": "Pro", "price": 1200, "annual_price": 12000, "period": "month", "highlight": true,
+    "description": "More capacity and controls for growing teams.",
+    "features": ["All Basic plan features", "Up to 10 staff users", "Up to 500 linked customers", "5,000 messages per month", "Up to 50 operating units", "Advanced reports and analytics", "Staff roles and permissions", "Priority support"],
+    "cta_label": "Start free month", "cta_action": "trial"
   },
   {
-    "name": "Business", "price": None, "period": "per month", "highlight": true,
-    "description": "For growing organizations needing more scale.",
-    "features": ["Multiple modules", "Unlimited users", "Multiple locations", "Role-based permissions", "Priority support"],
-    "cta_label": "Start free trial", "cta_action": "trial"
-  },
-  {
-    "name": "Enterprise", "price": None, "period": "custom", "highlight": false,
-    "description": "For large organizations with custom requirements.",
-    "features": ["Custom deployment", "Multiple business units", "Dedicated support", "Custom integrations"],
-    "cta_label": "Contact sales", "cta_action": "contact"
+    "name": "Max", "price": 2000, "annual_price": 20000, "period": "month", "highlight": false,
+    "description": "Full capacity for organizations with higher operational needs.",
+    "features": ["All Pro plan features", "Unlimited staff users", "Unlimited linked customers", "Unlimited messages", "Unlimited operating units", "Advanced analytics and automation", "Custom roles and permissions", "Premium support"],
+    "cta_label": "Start free month", "cta_action": "trial"
   }
 ], true) %}
 
@@ -333,8 +317,8 @@
       <ul class="plain-list">
         <li>Branch and location management across a business</li>
         <li>Property and site context attached to operational records</li>
-        <li><span class="status-chip planned">Planned</span> Nearby business and service discovery for customers</li>
-        <li><span class="status-chip planned">Planned</span> Directions and map integration</li>
+        <li>Nearby business and service discovery for customers</li>
+        <li><!--span class="status-chip planned">Planned</span--> Directions and map integration</li>
       </ul>
     </div>
   </div>
@@ -389,8 +373,8 @@
 <!-- ============================================================ PRICING ============================================================ -->
 <section class="pricing" id="pricing" aria-labelledby="pricingHeading">
   <div class="section-inner">
-    <h2 id="pricingHeading" class="section-title reveal">Start free. Pay for what you use.</h2>
-    <p class="section-sub reveal">Every plan starts with a full 1-month free trial. Billing scales with the modules, users, locations, and features your business actually needs.</p>
+    <h2 id="pricingHeading" class="section-title reveal">Plans for every stage of growth</h2>
+    <p class="section-sub reveal">Every plan starts with a one-month free trial. Choose monthly billing or save with annual billing. Workspace plans cover shared services; module access is billed separately.</p>
 
     <div class="pricing-grid">
       {% for plan in plans %}
@@ -400,7 +384,8 @@
         <p class="pricing-desc">{{ plan.description }}</p>
         <div class="pricing-amount">
           {% if plan.price %}
-            <span class="amount">{{ plan.price }}</span><span class="period">/{{ plan.period }}</span>
+            <span class="amount">KES {{ "{:,}".format(plan.price) }}</span><span class="period">/{{ plan.period }}</span>
+            {% if plan.annual_price %}<div class="period" style="margin-top:4px">KES {{ "{:,}".format(plan.annual_price) }} billed yearly (save 16.7%)</div>{% endif %}
           {% else %}
             <span class="amount amount-text">{{ plan.period }}</span>
           {% endif %}
@@ -416,7 +401,7 @@
       </div>
       {% endfor %}
     </div>
-    <p class="pricing-footnote">Billing criteria (modules, users, locations, transaction volume, and more) are configured per business and may change as new capabilities ship.</p>
+    <p class="pricing-footnote">Annual workspace billing is charged at 10 times the monthly rate. Module access is priced separately and shown during workspace billing.</p>
   </div>
 </section>
 
@@ -490,7 +475,7 @@
       <div class="support-card reveal" style="--delay:60ms">
         <h3>Email support</h3>
         <p>Reach the UOMS team directly.</p>
-        <a href="mailto:{{ support_email|default('support@example.com', true) }}" class="link-action">{{ support_email|default('support@example.com', true) }}</a>
+        <a href="mailto:{{ support_email|default('support@example.com', true) }}" class="link-action">{{ support_email|default('midversile@gmail.com', true) }}</a>
       </div>
       <div class="support-card reveal" style="--delay:120ms">
         <h3>WhatsApp <span class="status-chip planned">Planned</span></h3>

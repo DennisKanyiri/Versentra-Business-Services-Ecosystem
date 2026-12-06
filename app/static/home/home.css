@@ -233,7 +233,7 @@ section:nth-of-type(even) { background: var(--ink-50); }
 .why-card p { margin: 0; font-size: 13.5px; color: var(--ink-500); }
 
 /* ---------- pricing ---------- */
-.pricing-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: stretch; }
+.pricing-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: stretch; }
 .pricing-card { position: relative; background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 26px 22px; display: flex; flex-direction: column; transition: box-shadow .2s ease, transform .2s ease; }
 .pricing-card:hover { box-shadow: var(--shadow-md); transform: translateY(-3px); }
 .pricing-card.highlight { border-color: var(--brand-600); box-shadow: var(--shadow-md); }
