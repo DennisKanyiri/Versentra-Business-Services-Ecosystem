@@ -2357,14 +2357,27 @@ def nearby():
     properties = property_query.limit(5000).all()
     candidates = []
     for prop in properties:
-        distance = 6371 * 2 * math.asin(
-            math.sqrt(
-                math.sin(math.radians(prop.latitude - latitude) / 2) ** 2
-                + math.cos(math.radians(latitude))
-                * math.cos(math.radians(prop.latitude))
-                * math.sin(math.radians(prop.longitude - longitude) / 2) ** 2
-            )
+        try:
+            property_latitude = float(prop.latitude)
+            property_longitude = float(prop.longitude)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (
+            not math.isfinite(property_latitude)
+            or not math.isfinite(property_longitude)
+            or not -90 <= property_latitude <= 90
+            or not -180 <= property_longitude <= 180
+        ):
+            continue
+        haversine = (
+            math.sin(math.radians(property_latitude - latitude) / 2) ** 2
+            + math.cos(math.radians(latitude))
+            * math.cos(math.radians(property_latitude))
+            * math.sin(math.radians(property_longitude - longitude) / 2) ** 2
         )
+        # Floating-point rounding can put this fraction just outside [0, 1].
+        haversine = min(1.0, max(0.0, haversine))
+        distance = 6371 * 2 * math.asin(math.sqrt(haversine))
         if distance <= radius_km:
             candidates.append((prop, round(distance, 3)))
 
