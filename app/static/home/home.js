@@ -406,6 +406,195 @@ function initializeHome() {
   }
 
   // -----------------------------------------------------------------------
+  // PUBLIC RENTAL SEARCH PREFERENCES
+  // Search coordinates and filters move through tab-scoped session storage;
+  // they never appear in the results page URL or browser history.
+  // -----------------------------------------------------------------------
+  var discoveryDialog = $("rentalDiscoveryDialog");
+  var rentalSearchForm = $("rentalSearchForm");
+  var rentalStatus = $("rentalDiscoveryStatus");
+  var rentalDistanceSelect = $("rentalDistanceSelect");
+  var rentalSortSelect = $("rentalSortSelect");
+  var rentalUnitTypes = $("rentalUnitTypes");
+  var rentalFilters = null;
+  var rentalFiltersPromise = null;
+  var rentalSearchSequence = 0;
+
+  function setRentalStatus(message, kind) {
+    if (!rentalStatus) return;
+    rentalStatus.textContent = message || "";
+    rentalStatus.className = "rental-discovery-status" + (kind ? " is-" + kind : "");
+  }
+
+  function fetchRentalJson(url, options) {
+    return fetch(url, options || {}).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (data) {
+        if (!response.ok) throw new Error(data.error || "The rental service could not complete your request.");
+        return data;
+      });
+    });
+  }
+
+  function appendOption(select, value, label) {
+    var option = document.createElement("option");
+    option.value = String(value);
+    option.textContent = label;
+    select.appendChild(option);
+  }
+
+  function loadRentalFilters() {
+    if (rentalFilters) return Promise.resolve(rentalFilters);
+    if (rentalFiltersPromise) return rentalFiltersPromise;
+    rentalFiltersPromise = fetchRentalJson(discoveryDialog.dataset.filtersUrl, {
+      headers: { "Accept": "application/json" },
+      credentials: "same-origin"
+    }).then(function (data) {
+      rentalFilters = data;
+      rentalDistanceSelect.replaceChildren();
+      (data.distance_options_km || [data.default_distance_km || data.max_distance_km || 10]).forEach(function (distance) {
+        appendOption(rentalDistanceSelect, distance, distance + " km");
+      });
+      rentalDistanceSelect.value = String(data.default_distance_km || data.max_distance_km || 10);
+      rentalSortSelect.replaceChildren();
+      (data.sort_options || [{ value: "distance", label: "Nearest" }]).forEach(function (sort) {
+        appendOption(rentalSortSelect, sort.value, sort.label);
+      });
+      rentalUnitTypes.replaceChildren();
+      (data.unit_types || []).forEach(function (unitType, index) {
+        var label = document.createElement("label");
+        var input = document.createElement("input");
+        input.type = "checkbox";
+        input.name = "unit_types";
+        input.value = unitType;
+        input.id = "rental-unit-type-" + index;
+        label.htmlFor = input.id;
+        label.append(input, document.createTextNode(unitType));
+        rentalUnitTypes.appendChild(label);
+      });
+      var minInput = rentalSearchForm.elements.rent_min;
+      var maxInput = rentalSearchForm.elements.rent_max;
+      if (data.rent_range) {
+        if (data.rent_range.min != null) minInput.placeholder = "From " + Number(data.rent_range.min).toLocaleString();
+        if (data.rent_range.max != null) maxInput.placeholder = "Up to " + Number(data.rent_range.max).toLocaleString();
+      }
+      setRentalStatus("Choose any filters, then search using your current location.");
+      return data;
+    }).catch(function (error) {
+      rentalFiltersPromise = null;
+      setRentalStatus(error.message || "Search options could not be loaded. Try again.", "error");
+      throw error;
+    });
+    return rentalFiltersPromise;
+  }
+
+  function openRentalDiscovery() {
+    if (!discoveryDialog || discoveryDialog.open) return;
+    discoveryDialog.showModal();
+    setRentalStatus("Loading current search options...");
+    loadRentalFilters().catch(function () {});
+  }
+
+  function closeRentalDiscovery() {
+    rentalSearchSequence++;
+    if (discoveryDialog && discoveryDialog.open) discoveryDialog.close();
+  }
+
+  document.addEventListener("click", function (event) {
+    if (event.target.closest("[data-discovery-open]")) { openRentalDiscovery(); return; }
+    if (event.target.closest("[data-discovery-close]")) closeRentalDiscovery();
+  });
+
+  if (discoveryDialog) {
+    discoveryDialog.addEventListener("click", function (event) {
+      if (event.target === discoveryDialog) closeRentalDiscovery();
+    });
+    discoveryDialog.addEventListener("close", function () {
+      rentalSearchSequence++;
+      var submit = rentalSearchForm.querySelector("[type=submit]");
+      submit.disabled = false;
+      submit.textContent = "Use my location and search";
+    });
+  }
+
+  function searchNearbyRentals() {
+    if (!navigator.geolocation) {
+      setRentalStatus(window.isSecureContext === false
+        ? "Location search requires a secure HTTPS connection. Open this page over HTTPS and try again."
+        : "This browser cannot provide your location. Try a browser that supports location access.", "error");
+      return;
+    }
+    var formData = new FormData(rentalSearchForm);
+    var minText = String(formData.get("rent_min") || "").trim();
+    var maxText = String(formData.get("rent_max") || "").trim();
+    var minRent = minText ? Number(minText) : null;
+    var maxRent = maxText ? Number(maxText) : null;
+    if ((minText && (!Number.isFinite(minRent) || minRent < 0)) || (maxText && (!Number.isFinite(maxRent) || maxRent < 0))) {
+      setRentalStatus("Enter valid non-negative rent amounts.", "error");
+      return;
+    }
+    if (minRent != null && maxRent != null && minRent > maxRent) {
+      setRentalStatus("Minimum rent must not exceed maximum rent.", "error");
+      return;
+    }
+
+    var submit = rentalSearchForm.querySelector("[type=submit]");
+    submit.disabled = true;
+    submit.textContent = "Getting your location...";
+    setRentalStatus("Allow location access in your browser to search nearby rentals.");
+    var sequence = ++rentalSearchSequence;
+
+    navigator.geolocation.getCurrentPosition(function (position) {
+      if (sequence !== rentalSearchSequence || !discoveryDialog.open) return;
+      var latitude = position.coords.latitude;
+      var longitude = position.coords.longitude;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        submit.disabled = false;
+        submit.textContent = "Use my location and search";
+        setRentalStatus("The browser returned invalid location coordinates. Try searching again.", "error");
+        return;
+      }
+      var state = {
+        lat: latitude,
+        lon: longitude,
+        radius_km: Number(formData.get("radius_km") || 10),
+        sort_by: String(formData.get("sort_by") || "distance"),
+        limit: 50,
+        rent_min: minRent,
+        rent_max: maxRent,
+        q: String(formData.get("q") || "").trim(),
+        unit_types: formData.getAll("unit_types")
+      };
+      try {
+        sessionStorage.setItem("versentra:public-rental-search", JSON.stringify(state));
+        window.location.assign(discoveryDialog.dataset.resultsUrl);
+      } catch (_) {
+        submit.disabled = false;
+        submit.textContent = "Use my location and search";
+        setRentalStatus("Your browser blocked temporary search storage. Enable site storage and try again.", "error");
+      }
+    }, function (error) {
+      if (sequence !== rentalSearchSequence || !discoveryDialog.open) return;
+      submit.disabled = false;
+      submit.textContent = "Use my location and search";
+      var message = error.code === 1
+        ? "Location permission was denied. Allow location access in your browser settings, then try again."
+        : error.code === 2
+          ? "Your current location is unavailable. Check that location services are enabled and try again."
+          : "We couldn't get your location in time. Try again when you have a clearer GPS or network signal.";
+      setRentalStatus(message, "error");
+    }, { enableHighAccuracy: false, maximumAge: 30000, timeout: 12000 });
+  }
+
+  if (rentalSearchForm) rentalSearchForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    searchNearbyRentals();
+  });
+
+  if (new URLSearchParams(window.location.search).get("rental_search") === "1") {
+    openRentalDiscovery();
+  }
+
+  // -----------------------------------------------------------------------
   // SCROLL REVEAL — respects prefers-reduced-motion by doing nothing (the
   // CSS already shows everything at full opacity in that case).
   // -----------------------------------------------------------------------

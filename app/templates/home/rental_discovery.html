@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nearby rentals | Versentra</title>
+  <meta name="description" content="Explore available rental properties near you.">
+  <meta name="theme-color" content="#0b5f5a">
+  <link rel="stylesheet" href="{{ url_for('home.static', filename='home.css') }}">
+  <link rel="stylesheet" href="{{ url_for('home.static', filename='rental_discovery.css') }}">
+  <script defer src="{{ url_for('home.static', filename='rental_discovery.js') }}"></script>
+</head>
+<body>
+  <a class="skip-link" href="#rental-search-results">Skip to rental results</a>
+  <header class="rental-page-header">
+    <div class="rental-page-header-inner">
+      <a class="brand" href="{{ url_for('home.home') }}" aria-label="Versentra home">
+        <span class="brand-mark" aria-hidden="true">V</span><span>Versentra</span>
+      </a>
+      <span class="rental-page-context">Customer services <span aria-hidden="true">&rsaquo;</span> Rentals</span>
+      <a class="btn btn-secondary" href="{{ url_for('home.home') }}">Back to home</a>
+    </div>
+  </header>
+
+  <main class="rental-page-main"
+    id="rentalDiscoveryPage"
+    data-nearby-url="{{ url_for('mobile_api.nearby') }}"
+    data-property-url-template="{{ url_for('mobile_api.customer_property_detail', property_id=0) }}"
+    data-units-url-template="{{ url_for('mobile_api.customer_vacant_units', property_id=0) }}"
+    data-availability-url-template="{{ url_for('mobile_api.create_customer_availability_request', property_id=0, unit_public_id='unitplaceholder') }}"
+    data-status-url-template="{{ url_for('mobile_api.customer_availability_request_status', tracking_token='tokenplaceholder') }}"
+    data-home-url="{{ url_for('home.home') }}">
+    <div class="rental-page-title-row">
+      <div>
+        <span class="discovery-kicker">Find a service / Rentals</span>
+        <h1 id="rental-search-results">Nearby rental results</h1>
+        <p>Available properties matching your chosen distance, rent range and unit types.</p>
+      </div>
+      <a class="rental-refine-link" href="{{ url_for('home.home', rental_search=1) }}">Change search preferences</a>
+    </div>
+
+    <p class="rental-page-status" id="rentalPageStatus" role="status" aria-live="polite">Preparing your search...</p>
+    <aside class="rental-latest-request" id="rentalLatestRequest" hidden>
+      <span id="rentalLatestRequestText">You have a recent availability request.</span>
+      <button class="rental-refine-link" id="rentalTrackLatest" type="button">Check request status</button>
+    </aside>
+
+    <section class="rental-page-results" id="rentalPageResults" aria-label="Nearby rental properties" hidden>
+      <div class="rental-page-results-heading">
+        <h2>Available rentals</h2>
+        <span id="rentalPageResultCount"></span>
+      </div>
+      <div class="rental-page-result-grid" id="rentalPageResultList"></div>
+    </section>
+
+    <section class="rental-page-property" id="rentalPageProperty" aria-label="Property details" hidden>
+      <button class="rental-back-button" id="rentalBackToResults" type="button">&larr; Back to results</button>
+      <div id="rentalPagePropertyContent"></div>
+    </section>
+  </main>
+
+  <dialog class="rental-units-dialog" id="rentalUnitsDialog" aria-labelledby="rentalUnitsDialogTitle">
+    <div class="rental-units-dialog-header">
+      <div><span class="discovery-kicker">Available units</span><h2 id="rentalUnitsDialogTitle">Units</h2></div>
+      <button class="rental-dialog-close" type="button" data-close-units-dialog aria-label="Close unit details">&times;</button>
+    </div>
+    <p class="rental-unit-dialog-status" id="rentalUnitDialogStatus" role="status" aria-live="polite"></p>
+    <div class="rental-vacant-unit-list" id="rentalVacantUnitList"></div>
+
+    <section class="rental-selected-unit" id="rentalSelectedUnit" hidden>
+      <button class="rental-back-button" id="rentalBackToUnits" type="button">&larr; Back to available units</button>
+      <div id="rentalSelectedUnitContent"></div>
+      <button class="btn btn-primary rental-wide-button" id="rentalRequestAvailability" type="button">Request availability</button>
+    </section>
+
+    <form class="rental-availability-form" id="rentalAvailabilityForm" hidden novalidate>
+      <button class="rental-back-button" id="rentalBackToSelectedUnit" type="button">&larr; Back to unit details</button>
+      <h3>Request this unit</h3>
+      <p id="rentalAvailabilityUnitSummary"></p>
+      <label>Full name * <input name="full_name" type="text" maxlength="150" autocomplete="name" required></label>
+      <label>Phone * <input name="phone" type="tel" maxlength="30" inputmode="tel" autocomplete="tel" required></label>
+      <label>Email * <input name="email" type="email" maxlength="120" autocomplete="email" required></label>
+      <p class="rental-form-message" id="rentalAvailabilityFormMessage" role="alert" aria-live="polite"></p>
+      <button class="btn btn-primary rental-wide-button" id="rentalSubmitAvailability" type="submit">Send availability request</button>
+      <p class="rental-form-note">Your contact details are sent to this property's management with your request.</p>
+    </form>
+
+    <section class="rental-request-status" id="rentalAvailabilityStatus" hidden>
+      <h3>Availability request</h3>
+      <p class="rental-request-status-label" id="rentalAvailabilityStatusLabel"></p>
+      <p id="rentalAvailabilityStatusMessage"></p>
+      <button class="btn btn-secondary rental-wide-button" id="rentalRefreshAvailabilityStatus" type="button">Refresh status</button>
+    </section>
+  </dialog>
+</body>
+</html>

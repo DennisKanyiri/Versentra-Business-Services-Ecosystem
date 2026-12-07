@@ -114,7 +114,7 @@
       <span class="eyebrow">Unified Operations Management System</span>
       <h1>Run your business. Connect your people. Manage everything with UOMS.</h1>
       <p class="hero-sub">
-        UOMS brings operations, people, customers, records, communication, and payments
+        versentra-business-services brings operations, people, customers, records, communication, and payments
         into one connected platform — so your <b><i> Business</i></b> or <b><i> Businesses</i></b> runs from a single source of truth,
         and the people you serve can reach you from wherever they are.
       </p>
@@ -129,30 +129,55 @@
       </div>
     </div>
 
-    <div class="hero-visual reveal" aria-hidden="true">
-      <div class="hero-panel">
-        <div class="panel-row">
-          <span class="panel-dot good"></span>
-          <span class="panel-label">Rent collected</span>
-          <span class="panel-value">KES 2.4M</span>
+    <div class="hero-visual reveal" role="region" aria-label="Discover customer services">
+      <div class="discovery-panel">
+        <div class="discovery-heading">
+          <span class="discovery-kicker">For customers</span>
+          <h2>Discover services</h2>
+          <p>Find businesses and services around you.</p>
         </div>
-        <div class="panel-row">
-          <span class="panel-dot info"></span>
-          <span class="panel-label">Active tenants</span>
-          <span class="panel-value">340</span>
+        <div class="discovery-categories" aria-label="Customer service categories">
+          <button class="discovery-category is-available" type="button" data-discovery-open aria-haspopup="dialog">
+            <span class="discovery-category-icon" aria-hidden="true">&#127969;</span>
+            <span><strong>Rentals</strong><small>Available now</small></span>
+            <span class="discovery-category-arrow" aria-hidden="true">&rarr;</span>
+          </button>
+          <div class="discovery-category is-coming" aria-label="Retail and commerce, coming soon">
+            <span class="discovery-category-icon" aria-hidden="true">&#128722;</span>
+            <span><strong>Retail &amp; commerce</strong><small>Coming soon</small></span>
+          </div>
+          <div class="discovery-category is-coming" aria-label="Hospitality, coming soon">
+            <span class="discovery-category-icon" aria-hidden="true">&#128276;</span>
+            <span><strong>Hospitality</strong><small>Coming soon</small></span>
+          </div>
         </div>
-        <div class="panel-row">
-          <span class="panel-dot warn"></span>
-          <span class="panel-label">Open requests</span>
-          <span class="panel-value">14</span>
-        </div>
-        <div class="panel-chart">
-          <span style="--h:40%"></span><span style="--h:65%"></span><span style="--h:50%"></span>
-          <span style="--h:80%"></span><span style="--h:60%"></span><span style="--h:90%"></span><span style="--h:72%"></span>
+        <div class="discovery-footer">
+          <span><span aria-hidden="true">&#8982;</span> Search nearby, no account required</span>
+          <button class="discovery-start" type="button" data-discovery-open aria-haspopup="dialog">Explore rentals <span aria-hidden="true">&rarr;</span></button>
         </div>
       </div>
-      <div class="hero-float hero-float-1">✅ Payment confirmed</div>
-      <div class="hero-float hero-float-2">💬 New message from tenant</div>
+
+      <dialog class="rental-discovery-dialog" id="rentalDiscoveryDialog"
+        aria-labelledby="rentalDiscoveryTitle"
+        data-filters-url="{{ url_for('mobile_api.nearby_filters') }}"
+        data-nearby-url="{{ url_for('mobile_api.nearby') }}"
+        data-results-url="{{ url_for('home.rental_discovery') }}">
+        <div class="rental-dialog-header">
+          <div><span class="discovery-kicker">Customer services &middot; Rentals</span><h2 id="rentalDiscoveryTitle">Find nearby rentals</h2></div>
+          <button class="rental-dialog-close" type="button" data-discovery-close aria-label="Close rental search">&times;</button>
+        </div>
+        <p class="rental-dialog-intro">Your browser will ask to use your location only when you search. Your coordinates are sent with that search to find nearby available properties.</p>
+        <p class="rental-discovery-status" id="rentalDiscoveryStatus" role="status" aria-live="polite"></p>
+        <form class="rental-search-form" id="rentalSearchForm">
+          <label class="rental-search-wide">Property or area <input name="q" type="search" maxlength="100" placeholder="Name, business or area"></label>
+          <label>Distance <select name="radius_km" id="rentalDistanceSelect"><option value="">Loading options&hellip;</option></select></label>
+          <label>Sort by <select name="sort_by" id="rentalSortSelect"><option value="distance">Nearest</option></select></label>
+          <label>Minimum rent (KES) <input name="rent_min" type="number" min="0" step="1" inputmode="numeric" placeholder="Any"></label>
+          <label>Maximum rent (KES) <input name="rent_max" type="number" min="0" step="1" inputmode="numeric" placeholder="Any"></label>
+          <fieldset class="rental-unit-filter rental-search-wide"><legend>Unit types</legend><div id="rentalUnitTypes" class="rental-unit-options"><span>Loading options&hellip;</span></div></fieldset>
+          <button class="btn btn-primary rental-search-submit rental-search-wide" type="submit"><span aria-hidden="true">&#8982;</span> Use my location &amp; search</button>
+        </form>
+      </dialog>
     </div>
   </div>
 </section>

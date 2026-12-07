@@ -115,6 +115,12 @@ DOWNLOADS = {
 }
 
 
+@home_bp.get("/rentals/discover")
+def rental_discovery():
+    """Serve the public rental search results page."""
+    return render_template("rental_discovery.html")
+
+
 def _login_preference(user):
     preference = UserPreference.query.filter_by(user_id=user.id).first()
     if preference is None:
