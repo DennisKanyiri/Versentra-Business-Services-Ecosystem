@@ -315,7 +315,9 @@
 .re-modal-body { padding: 18px 20px; overflow-y: auto; flex: 1; }
 .re-modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--re-border); }
 .re-policies-modal { width: 900px; max-height: calc(100vh - 32px); }
+.re-policies-modal .re-modal-body { background: var(--re-bg); }
 .re-policy-section { border: 1px solid var(--re-border); border-radius: var(--re-radius); padding: 14px; margin-bottom: 14px; }
+.re-policies-modal .re-policy-section { background: var(--re-surface); box-shadow: var(--re-shadow); }
 .re-policy-section > h3, .re-policy-section-heading h3 { margin: 0 0 10px; font-size: 14px; color: var(--re-text); }
 .re-policy-fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
 .re-policy-fieldset:disabled { opacity: .58; }
@@ -437,7 +439,11 @@
 }
 
 #mainContent #realEstatePage #rePropertyFormOverlay,
-#mainContent #realEstatePage #rePoliciesOverlay {
+#mainContent #realEstatePage #rePoliciesOverlay,
+#mainContent #realEstatePage #reBuildingFormOverlay,
+#mainContent #realEstatePage #reUnitFormOverlay,
+#mainContent #realEstatePage #reLeaseDetailsOverlay,
+#mainContent #realEstatePage #reTenantDetailsOverlay {
   position: fixed;
   inset: auto;
   top: var(--re-modal-area-top);
@@ -451,7 +457,11 @@
 }
 
 #mainContent #realEstatePage #rePropertyFormModal,
-#mainContent #realEstatePage #rePoliciesModal {
+#mainContent #realEstatePage #rePoliciesModal,
+#mainContent #realEstatePage #reBuildingFormModal,
+#mainContent #realEstatePage #reUnitFormModal,
+#mainContent #realEstatePage #reLeaseDetailsModal,
+#mainContent #realEstatePage #reTenantDetailsModal {
   position: fixed;
   inset: auto;
   top: var(--re-modal-center-y);
@@ -473,5 +483,17 @@
 
 #mainContent #realEstatePage #rePoliciesModal {
   width: min(760px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+
+#mainContent #realEstatePage #reBuildingFormModal,
+#mainContent #realEstatePage #reUnitFormModal {
+  width: min(600px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+}
+
+#mainContent #realEstatePage #reLeaseDetailsModal,
+#mainContent #realEstatePage #reTenantDetailsModal {
+  width: min(420px, calc(100vw - 32px));
   max-width: calc(100vw - 32px);
 }

@@ -838,11 +838,11 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     els.tenantInviteMessage.value =
       `Hello ${tenant.name}, you are invited to join ${root.dataset.orgName || "our property"} as a tenant. ` +
       `Your unit is ${tenant.unit_reference || tenant.unit_number}. Use invitation code ${tenant.invitation_code} to connect your account.`;
-    showOverlayAndModal(els.tenantDetailsOverlay, els.tenantDetailsModal);
+    showMainContentModal(els.tenantDetailsOverlay, els.tenantDetailsModal);
   }
 
   function closeTenantDetails() {
-    hideOverlayAndModal(
+    hideMainContentModal(
       els.tenantDetailsOverlay,
       els.tenantDetailsModal,
       els.tenantsList.querySelector(`[data-tenant-id="${state.selectedTenant?.id || ""}"]`)
@@ -963,11 +963,11 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     root.querySelector('[data-action="record-lease-payment"]').hidden = !active || !canProperty("property.rent.collect");
     root.querySelector('[data-action="renew-lease"]').hidden = !active || !canProperty("property.leases.terminate");
     root.querySelector('[data-action="terminate-selected-lease"]').hidden = !active || !canProperty("property.leases.terminate");
-    showOverlayAndModal(els.leaseDetailsOverlay, els.leaseDetailsModal);
+    showMainContentModal(els.leaseDetailsOverlay, els.leaseDetailsModal);
   }
 
   function closeLeaseDetails() {
-    hideOverlayAndModal(els.leaseDetailsOverlay, els.leaseDetailsModal,
+    hideMainContentModal(els.leaseDetailsOverlay, els.leaseDetailsModal,
       els.leasesList.querySelector(`[data-lease-id="${state.selectedLease?.id || ""}"]`));
     state.selectedLease = null;
   }
@@ -1548,10 +1548,10 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     els.buildingForm.reset();
     $("reBuildingFormUnitsPerFloor").value = 4;
     $("reBuildingFormType").value = "1 Bedroom";
-    showOverlayAndModal(els.buildingFormOverlay, els.buildingFormModal);
+    showMainContentModal(els.buildingFormOverlay, els.buildingFormModal, root.querySelector('[data-action="add-building"]'));
   }
   function closeBuildingForm() {
-    hideOverlayAndModal(els.buildingFormOverlay, els.buildingFormModal, root.querySelector('[data-action="add-building"]'));
+    hideMainContentModal(els.buildingFormOverlay, els.buildingFormModal, root.querySelector('[data-action="add-building"]'));
   }
   async function onBuildingFormSubmit(e) {
     e.preventDefault();
@@ -1577,13 +1577,13 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
         try {
           await Promise.all(result.units.map(unit => apiUpload(`/units/${unit.id}/images`, files)));
         } catch (err) {
-          showToast(`Block created; some photos could not be uploaded: ${err.message}`, "error");
+          showToast(`Category created; some photos could not be uploaded: ${err.message}`, "error");
           return;
         }
       }
-      showToast(`Block created with ${result.units.length} units.`, "success");
+      showToast(`Category created with ${result.units.length} units.`, "success");
     } catch (err) {
-      showToast(err.message || "Unable to add building.", "error");
+      showToast(err.message || "Unable to add category.", "error");
     }
   }
 
@@ -1617,10 +1617,10 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     root.querySelector('[data-action="save-manual-unit"]').hidden = mode !== "manual";
     if (buildingId) $("reUnitFormBuilding").value = buildingId;
     else if (state.unitFilters.building_id) $("reUnitFormBuilding").value = state.unitFilters.building_id;
-    showOverlayAndModal(els.unitFormOverlay, els.unitFormModal);
+    showMainContentModal(els.unitFormOverlay, els.unitFormModal, root.querySelector('[data-action="add-unit"]'));
   }
   function closeUnitsForm() {
-    hideOverlayAndModal(els.unitFormOverlay, els.unitFormModal, root.querySelector('[data-action="add-building"]'));
+    hideMainContentModal(els.unitFormOverlay, els.unitFormModal, root.querySelector('[data-action="add-unit"]'));
   }
 
   async function onGenerateUnitNumbers() {
@@ -2411,10 +2411,10 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     const unit = state.units.find(u => u.id === state.selectedUnitId);
     if (unit) $("reLeaseRent").value = unit.rent;
     refreshLeasePolicyPreview();
-    showOverlayAndModal(els.leaseFormOverlay, els.leaseFormModal);
+    showMainContentModal(els.leaseFormOverlay, els.leaseFormModal, els.assignTenantBtn);
   }
   function closeLeaseForm() {
-    hideOverlayAndModal(els.leaseFormOverlay, els.leaseFormModal, els.assignTenantBtn);
+    hideMainContentModal(els.leaseFormOverlay, els.leaseFormModal, els.assignTenantBtn);
   }
   async function onLeaseFormSubmit(e) {
     e.preventDefault();
