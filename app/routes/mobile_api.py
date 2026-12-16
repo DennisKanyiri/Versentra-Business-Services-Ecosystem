@@ -97,7 +97,7 @@ def mobile_method_not_allowed(_error_value):
 @mobile_api_bp.errorhandler(500)
 def mobile_internal_error(_error_value):
     return _error("The mobile API request could not be completed.", 500)
-ACCESS_TOKEN_TTL_SECONDS = 3600
+ACCESS_TOKEN_TTL_SECONDS = 365 * 24 * 60 * 60
 QR_MAX_LIFETIME_SECONDS = 30 * 24 * 60 * 60
 _ACTIVE_SUBSCRIPTIONS = (
     ModuleSubscriptionStatus.ACTIVE,
@@ -569,7 +569,7 @@ def _mobile_user_json(user):
         "user_id": str(user.id),
         "full_name": user.full_name,
         "email": user.email,
-        "phone": user.phone,
+        "phone": user.phone or "",
         "profile_image_url": None,
         "additional_phones": [
             {
@@ -580,6 +580,38 @@ def _mobile_user_json(user):
             for phone in user.additional_phones
         ],
     }
+
+
+@mobile_api_bp.post("/auth/guest")
+def create_guest_session():
+    """Create a lightweight customer identity without an OTP/login flow."""
+    client_ip = request.remote_addr or "unknown"
+    if _mobile_rate_limited(("guest-session-ip", client_ip), limit=30, window_seconds=60):
+        return _error("Too many session requests. Try again shortly.", 429)
+
+    user = MobileUser(
+        full_name="Mobile customer",
+        email=None,
+        phone=None,
+        email_verified=False,
+        phone_verified=False,
+        status="active",
+    )
+    db.session.add(user)
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Unable to create an anonymous mobile customer session.")
+        return _error("A mobile session could not be created. Please try again.", 500)
+
+    token = _token_serializer().dumps({"sub": user.id, "identity_type": "mobile_customer"})
+    return jsonify({
+        "token_type": "Bearer",
+        "access_token": token,
+        "expires_in": ACCESS_TOKEN_TTL_SECONDS,
+        "profile": _mobile_user_json(user),
+    }), 201
 
 
 @mobile_api_bp.post("/auth/otp/request")
@@ -1847,10 +1879,6 @@ def accept_customer_invitation():
         )
     user = _mobile_identity()
     mobile_account = isinstance(user, MobileUser)
-    if not tenant.phone or _normalize_mobile_phone(tenant.phone) != _normalize_mobile_phone(user.phone):
-        return _error("This invitation was issued to a different phone number.", 403)
-    if mobile_account and tenant.mobile_user_id not in (None, user.id):
-        return _error("This invitation has already been accepted by another account.", 409)
     if mobile_account and tenant.user_id is not None and tenant.mobile_user_id is None:
         return _error("This invitation is already linked to another account.", 409)
     if not mobile_account and tenant.user_id not in (None, user.id):
@@ -1869,8 +1897,6 @@ def accept_customer_invitation():
         connection.organization_id != organization.id or connection.module_id != module.id
     ):
         return _error("This invitation is not linked to the expected business.", 409)
-    if connection is not None and mobile_account and connection.mobile_user_id not in (None, user.id):
-        return _error("This invitation has already been accepted by another account.", 409)
     if connection is not None and mobile_account and connection.user_id is not None and connection.mobile_user_id is None:
         return _error("This invitation is already linked to another account.", 409)
     if connection is not None and not mobile_account and connection.user_id not in (None, user.id):
@@ -1909,6 +1935,8 @@ def accept_customer_invitation():
         notification_type="invitation",
         details={"business_id": _business_public_id(organization)},
     )
+    # The invitation is a one-time bearer credential; rotate it after claiming.
+    tenant.invitation_code = secrets.token_urlsafe(24)
     try:
         db.session.commit()
     except SQLAlchemyError:

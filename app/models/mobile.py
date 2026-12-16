@@ -12,8 +12,8 @@ class MobileUser(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     full_name = db.Column(db.String(150), nullable=False)
-    email = db.Column(db.String(120), nullable=False, unique=True, index=True)
-    phone = db.Column(db.String(20), nullable=False, unique=True, index=True)
+    email = db.Column(db.String(120), nullable=True, unique=True, index=True)
+    phone = db.Column(db.String(20), nullable=True, unique=True, index=True)
     phone_verified = db.Column(db.Boolean, nullable=False, default=False)
     email_verified = db.Column(db.Boolean, nullable=False, default=False)
     status = db.Column(db.String(20), nullable=False, default="active", index=True)

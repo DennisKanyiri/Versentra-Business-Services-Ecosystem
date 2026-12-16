@@ -43,6 +43,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 import hashlib
 import math
+import secrets
 import uuid
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.local import LocalProxy
@@ -2348,7 +2349,7 @@ def api_create_lease(unit_id):
             "id_number": payload.get("tenant_id_number"),
             "tenant_number": tenant_number,
             "unit_reference": f"{u['property_id']} / {u['unit_number']}",
-            "invitation_code": f"{tenant_number}-{u['unit_number']}",
+            "invitation_code": secrets.token_urlsafe(24),
             "user_id": None,
             "mobile_user_id": None,
             "emergency_contact": payload.get("emergency_contact"), "employer": payload.get("employer"),
@@ -2369,7 +2370,7 @@ def api_create_lease(unit_id):
             tenant["status"] = "active"
             tenant["archived_at"] = None
         tenant.setdefault("tenant_number", f"TEN-{uuid.uuid4().hex[:10].upper()}")
-        tenant["invitation_code"] = f"{tenant['tenant_number']}-{u['unit_number']}"
+        tenant["invitation_code"] = secrets.token_urlsafe(24)
         try:
             persist_tenant_account(tenant)
         except SQLAlchemyError:
