@@ -1074,11 +1074,32 @@ def mobile_connection_notifications():
         WorkspaceNotification.created_at.desc(),
         WorkspaceNotification.id.desc(),
     ).limit(10).all()
+    request_details = {}
+    request_notifications = WorkspaceNotification.query.filter_by(
+        organization_id=user.organization_id,
+        event_type="mobile.connection_requested",
+    ).order_by(
+        WorkspaceNotification.created_at.desc(),
+        WorkspaceNotification.id.desc(),
+    ).limit(100).all()
+    for notification in request_notifications:
+        details = notification.details if isinstance(notification.details, dict) else {}
+        request_id = details.get("request_id")
+        if request_id and request_id not in request_details:
+            request_details[request_id] = details
     return jsonify({"items": [{
         "id": row.public_id,
         "customer_name": row.mobile_user.full_name if isinstance(row, MobileUserBusinessJoinRequest) else row.user.name,
-        "customer_phone": (row.mobile_user.phone if isinstance(row, MobileUserBusinessJoinRequest) else row.user.phone) or "",
-        "customer_email": row.mobile_user.email if isinstance(row, MobileUserBusinessJoinRequest) else row.user.email,
+        "customer_phone": (
+            request_details.get(row.public_id, {}).get("customer_phone")
+            if isinstance(row, MobileUserBusinessJoinRequest)
+            else row.user.phone
+        ) or (row.mobile_user.phone if isinstance(row, MobileUserBusinessJoinRequest) else "") or "",
+        "customer_email": (
+            request_details.get(row.public_id, {}).get("customer_email")
+            if isinstance(row, MobileUserBusinessJoinRequest)
+            else row.user.email
+        ) or (row.mobile_user.email if isinstance(row, MobileUserBusinessJoinRequest) else None),
         "created_at": row.created_at.isoformat(),
     } for row in rows], "events": [{
         "id": row.id,

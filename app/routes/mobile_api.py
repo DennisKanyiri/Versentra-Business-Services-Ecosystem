@@ -186,6 +186,15 @@ def _identity_name(identity):
     return identity.full_name if isinstance(identity, MobileUser) else identity.name
 
 
+def _new_connection_access_token(connection):
+    """Create a high-entropy bearer credential scoped to one connection."""
+    token = secrets.token_urlsafe(32)
+    connection.mobile_access_token_hash = hashlib.sha256(
+        token.encode("utf-8")
+    ).hexdigest()
+    return token
+
+
 def _has_active_connection(user, organization_id, module_id=None):
     if not _workspace_billing_active(organization_id):
         return None
@@ -344,7 +353,34 @@ def mobile_customer_token_required(view):
         except SignatureExpired:
             return _error("The access token has expired.", 401)
         except BadSignature:
-            return _error("The access token is invalid.", 401)
+            # New installations use opaque credentials scoped to one active
+            # connection. The server stores only the credential digest.
+            digest = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+            connection = BusinessConnection.query.filter_by(
+                mobile_access_token_hash=digest,
+                status=ConnectionStatus.ACTIVE,
+            ).first()
+            identity = (
+                db.session.get(MobileUser, connection.mobile_user_id)
+                if connection is not None and connection.mobile_user_id
+                else None
+            )
+            if identity is None or identity.status != "active":
+                return _error("The access token is invalid.", 401)
+            if (
+                connection.organization is None
+                or connection.organization.status != OrganizationStatus.ACTIVE
+                or connection.module is None
+                or connection.module.status != ModuleStatus.ACTIVE
+                or not _workspace_billing_active(connection.organization_id)
+            ):
+                return _error("This business connection is unavailable.", 401)
+            if is_property_connection(connection) and not property_connection_has_active_tenancy(connection):
+                return _error("An active property tenancy is required.", 403)
+            g.mobile_customer = identity
+            g.mobile_api_user = None
+            g.mobile_connection = connection
+            return view(*args, **kwargs)
         if not isinstance(payload, dict):
             return _error("The access token is invalid.", 401)
         try:
@@ -352,10 +388,37 @@ def mobile_customer_token_required(view):
         except (TypeError, ValueError):
             return _error("The access token is invalid.", 401)
 
-        if payload.get("identity_type") == "mobile_customer":
+        identity_type = payload.get("identity_type")
+        if identity_type in {"mobile_customer", "mobile_connection"}:
             identity = db.session.get(MobileUser, identity_id)
             if identity is None or identity.status != "active":
                 return _error("An active mobile customer account is required.", 401)
+            if identity_type == "mobile_connection":
+                try:
+                    connection_id = int(payload.get("connection_id"))
+                except (TypeError, ValueError):
+                    return _error("The connection credential is invalid.", 401)
+                digest = hashlib.sha256(token.strip().encode("utf-8")).hexdigest()
+                connection = BusinessConnection.query.filter_by(
+                    id=connection_id,
+                    mobile_user_id=identity.id,
+                    mobile_access_token_hash=digest,
+                    status=ConnectionStatus.ACTIVE,
+                ).first()
+                if (
+                    connection is None
+                    or connection.organization is None
+                    or connection.organization.status != OrganizationStatus.ACTIVE
+                    or connection.module is None
+                    or connection.module.status != ModuleStatus.ACTIVE
+                    or not _workspace_billing_active(connection.organization_id)
+                ):
+                    return _error("This business connection is unavailable.", 401)
+                if is_property_connection(connection) and not property_connection_has_active_tenancy(connection):
+                    return _error("An active property tenancy is required.", 403)
+                g.mobile_connection = connection
+            else:
+                g.mobile_connection = None
             g.mobile_customer = identity
             g.mobile_api_user = None
             return view(*args, **kwargs)
@@ -809,7 +872,7 @@ def _module_wire_name(name):
     }.get((name or "").casefold(), "unknown")
 
 
-def _connection_json(connection, *, summary=None):
+def _connection_json(connection, *, summary=None, access_token=None):
     status = getattr(connection.status, "value", connection.status).casefold()
     return {
         "relationship_id": str(connection.id),
@@ -824,6 +887,7 @@ def _connection_json(connection, *, summary=None):
         "created_at": connection.created_at.isoformat() if connection.created_at else None,
         # There is no connection-access audit field in the current model.
         "last_accessed_at": None,
+        **({"access_token": access_token} if access_token else {}),
     }
 
 
@@ -879,20 +943,56 @@ def _add_workspace_notification(organization_id, event_type, message, *, actor_u
     ))
 
 
+def _notification_matches_connection(row, connection):
+    details = row.details if isinstance(row.details, dict) else {}
+    return (
+        str(details.get("business_connection_id") or "") == str(connection.id)
+        or details.get("business_id") == _business_public_id(connection.organization)
+    )
+
+
 @mobile_api_bp.get("/connections")
 @mobile_customer_token_required
 def customer_connections():
     identity = _mobile_identity()
     identity_filter = _mobile_identity_filter()
-    rows = BusinessConnection.query.filter_by(**identity_filter).all()
+    scoped_connection = getattr(g, "mobile_connection", None)
+    rows = (
+        [scoped_connection]
+        if scoped_connection is not None
+        else BusinessConnection.query.filter_by(**identity_filter).all()
+    )
     rows, error = _reconcile_mobile_connections(
         rows, hide_ended_property_connections=True
     )
     if error:
         return error
-    items = [_connection_json(row) for row in rows if row.organization and row.module]
-    pending_model = MobileUserBusinessJoinRequest if isinstance(identity, MobileUser) else MobileBusinessJoinRequest
-    pending = pending_model.query.filter_by(**identity_filter, status="pending").all()
+    items = []
+    credentials_changed = False
+    for row in rows:
+        if row.organization is None or row.module is None:
+            continue
+        raw_token = None
+        if (
+            scoped_connection is None
+            and isinstance(identity, MobileUser)
+            and row.status == ConnectionStatus.ACTIVE
+            and row.mobile_access_token_hash is None
+        ):
+            raw_token = _new_connection_access_token(row)
+            credentials_changed = True
+        items.append(_connection_json(row, access_token=raw_token))
+    if credentials_changed:
+        try:
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.exception("Unable to issue scoped mobile connection credentials.")
+            return _error("Business connections could not be refreshed. Try again.", 500)
+    pending = []
+    if scoped_connection is None:
+        pending_model = MobileUserBusinessJoinRequest if isinstance(identity, MobileUser) else MobileBusinessJoinRequest
+        pending = pending_model.query.filter_by(**identity_filter, status="pending").all()
     visible_pending = {
         item["business_id"] for item in items if item["status"] == "active"
     }
@@ -935,7 +1035,13 @@ def customer_connection_detail(relationship_id):
         id=connection_id,
         **_mobile_identity_filter(),
     ).first()
-    if connection is None or connection.organization is None or connection.module is None:
+    scoped_connection = getattr(g, "mobile_connection", None)
+    if (
+        connection is None
+        or (scoped_connection is not None and scoped_connection.id != connection.id)
+        or connection.organization is None
+        or connection.module is None
+    ):
         return _error("Business connection not found.", 404)
     if is_property_connection(connection):
         available, changed = reconcile_property_connection(connection)
@@ -1022,8 +1128,10 @@ def _customer_tenant_context(relationship_id):
         id=connection_id,
         **_mobile_identity_filter(),
     ).first()
+    scoped_connection = getattr(g, "mobile_connection", None)
     if (
         connection is None
+        or (scoped_connection is not None and scoped_connection.id != connection.id)
         or connection.organization is None
         or connection.module is None
         or _module_wire_name(connection.module.name) != "property_management"
@@ -1773,11 +1881,40 @@ def customer_maintenance_requests(relationship_id):
 
 
 @mobile_api_bp.post("/connections/join")
-@mobile_customer_token_required
 def request_business_connection():
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
         return _error("Enter a business ID to continue.", 400)
+    name = payload.get("full_name")
+    legacy_mobile_user, legacy_workspace_user = _optional_mobile_identity()
+    if not isinstance(name, str) or not 2 <= len(name.strip()) <= 150:
+        name = (
+            legacy_mobile_user.full_name if legacy_mobile_user
+            else legacy_workspace_user.name if legacy_workspace_user
+            else None
+        )
+    if not isinstance(name, str) or not 2 <= len(name.strip()) <= 150:
+        return _error("Enter your full name to request a connection.", 400)
+    name = name.strip()
+    raw_phone = payload.get("phone")
+    phone = None
+    if raw_phone not in (None, ""):
+        phone = _normalize_mobile_phone(raw_phone)
+        if phone is None:
+            return _error("Enter a valid contact phone number or leave it blank.", 400)
+    raw_email = payload.get("email")
+    email = None
+    if raw_email not in (None, ""):
+        if (
+            not isinstance(raw_email, str)
+            or len(raw_email.strip()) > 120
+            or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", raw_email.strip())
+        ):
+            return _error("Enter a valid contact email or leave it blank.", 400)
+        email = raw_email.strip().casefold()
+    client_ip = request.remote_addr or "unknown"
+    if _mobile_rate_limited(("connection-request-ip", client_ip), limit=20, window_seconds=3600):
+        return _error("Too many connection requests. Try again later.", 429)
     organization_id = _business_id_number(payload.get("business_id"))
     organization = _active_organization(organization_id) if organization_id else None
     if organization is None:
@@ -1785,45 +1922,32 @@ def request_business_connection():
     modules = _enabled_organization_modules(organization.id)
     if not modules:
         return _error("This business is not accepting mobile connections right now.", 409)
-    user = _mobile_identity()
-    identity_filter = _mobile_identity_filter()
-    existing_connections = BusinessConnection.query.filter_by(
-        **identity_filter,
-        organization_id=organization.id,
-    ).all()
-    existing_connections, error = _reconcile_mobile_connections(
-        existing_connections, hide_ended_property_connections=True
-    )
-    if error:
-        return error
-    if any(row.status == ConnectionStatus.ACTIVE for row in existing_connections):
-        return _error("You are already connected to this business.", 409)
-    pending_model = MobileUserBusinessJoinRequest if isinstance(user, MobileUser) else MobileBusinessJoinRequest
-    existing = pending_model.query.filter_by(
-        **identity_filter,
-        organization_id=organization.id,
-        status="pending",
-    ).first()
-    if existing is not None:
-        return jsonify({
-            "relationship_id": existing.public_id,
-            "business_id": _business_public_id(organization),
-            "business_name": organization.name,
-            "module": _module_wire_name(modules[0].name),
-            "role": "customer",
-            "status": "pending",
-            "summary": "Your request is waiting for the business.",
-        })
-
-    request_model = MobileUserBusinessJoinRequest if isinstance(user, MobileUser) else MobileBusinessJoinRequest
-    row = request_model(
+    if all((module.name or "").strip().casefold() == "property management" for module in modules):
+        return _error(
+            "Property connections require an active tenancy. Ask the property for an invitation code.",
+            409,
+        )
+    # This is a contact record for the business request, not a login account:
+    # no global token, password, OTP, or account recovery is created.
+    user = legacy_mobile_user
+    if user is None:
+        user = MobileUser(
+            full_name=name,
+            email=None,
+            phone=None,
+            email_verified=False,
+            phone_verified=False,
+            status="active",
+        )
+        db.session.add(user)
+        db.session.flush()
+    row = MobileUserBusinessJoinRequest(
         public_id=f"join-{secrets.token_hex(12)}",
-        **identity_filter,
+        mobile_user_id=user.id,
         organization_id=organization.id,
         status="pending",
     )
     db.session.add(row)
-    name = _identity_name(user)
     message = f"{name} requested to connect through the UOMS mobile app."
     _add_workspace_notification(
         organization.id,
@@ -1832,17 +1956,15 @@ def request_business_connection():
         details={
             "request_id": row.public_id,
             "customer_name": name,
-            "customer_phone": user.phone,
-            "customer_email": user.email,
+            "customer_phone": phone or "",
+            "customer_email": email or "",
         },
     )
-    _add_mobile_notification(
-        user,
-        "Connection request sent",
-        f"Your request to join {organization.name} is waiting for a response.",
-        notification_type="invitation",
-        details={"business_id": _business_public_id(organization), "request_id": row.public_id},
-    )
+    request_token = _token_serializer().dumps({
+        "sub": user.id,
+        "identity_type": "mobile_join_request",
+        "request_id": row.public_id,
+    })
     try:
         db.session.commit()
     except SQLAlchemyError:
@@ -1857,11 +1979,72 @@ def request_business_connection():
         "role": "customer",
         "status": "pending",
         "summary": "Your request is waiting for the business.",
+        "request_token": request_token,
     }), 201
 
 
+@mobile_api_bp.get("/connections/requests/<string:request_public_id>")
+def customer_connection_request_status(request_public_id):
+    """Poll a join decision using the request-only capability returned on submit."""
+    authorization = request.headers.get("Authorization", "")
+    scheme, _, token = authorization.partition(" ")
+    if scheme.casefold() != "bearer" or not token.strip():
+        return _error("A request access token is required.", 401)
+    try:
+        payload = _token_serializer().loads(
+            token.strip(), max_age=ACCESS_TOKEN_TTL_SECONDS
+        )
+        if not isinstance(payload, dict) or payload.get("identity_type") != "mobile_join_request":
+            return _error("The request access token is invalid.", 401)
+        mobile_user_id = int(payload.get("sub"))
+    except SignatureExpired:
+        return _error("The request access token has expired. Submit a new request.", 401)
+    except (BadSignature, TypeError, ValueError):
+        return _error("The request access token is invalid.", 401)
+    if payload.get("request_id") != request_public_id:
+        return _error("Connection request not found.", 404)
+    row = MobileUserBusinessJoinRequest.query.filter_by(
+        public_id=request_public_id,
+        mobile_user_id=mobile_user_id,
+    ).first()
+    if row is None:
+        return _error("Connection request not found.", 404)
+    if row.status == "declined":
+        return jsonify({"status": "declined", "message": row.decision_message or "The business declined your request."})
+    if row.status != "accepted":
+        return jsonify({"status": "pending", "message": "Your request is waiting for the business."})
+
+    connections = BusinessConnection.query.filter_by(
+        organization_id=row.organization_id,
+        mobile_user_id=row.mobile_user_id,
+        status=ConnectionStatus.ACTIVE,
+    ).order_by(BusinessConnection.id.asc()).all()
+    connections, error = _reconcile_mobile_connections(
+        connections, hide_ended_property_connections=True
+    )
+    if error:
+        return error
+    if not connections:
+        return jsonify({
+            "status": "pending",
+            "message": "The business approved your request. A service connection will appear when it is ready.",
+        })
+    connection = connections[0]
+    access_token = _new_connection_access_token(connection)
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Unable to issue a connection-scoped mobile credential.")
+        return _error("The business connection could not be opened. Try again.", 500)
+    return jsonify({
+        "status": "accepted",
+        "message": row.decision_message or "Your connection was approved.",
+        "connection": _connection_json(connection, access_token=access_token),
+    })
+
+
 @mobile_api_bp.post("/invitations/accept")
-@mobile_customer_token_required
 def accept_customer_invitation():
     payload = request.get_json(silent=True)
     code = payload.get("code") if isinstance(payload, dict) else None
@@ -1877,12 +2060,8 @@ def accept_customer_invitation():
             "A property connection is available after your active lease starts.",
             409,
         )
-    user = _mobile_identity()
-    mobile_account = isinstance(user, MobileUser)
-    if mobile_account and tenant.user_id is not None and tenant.mobile_user_id is None:
+    if tenant.user_id is not None and tenant.mobile_user_id is None:
         return _error("This invitation is already linked to another account.", 409)
-    if not mobile_account and tenant.user_id not in (None, user.id):
-        return _error("This invitation has already been accepted by another account.", 409)
     organization = _active_organization(tenant.organization_id)
     module = Module.query.filter_by(name="Property Management", status=ModuleStatus.ACTIVE).first()
     if (
@@ -1892,40 +2071,54 @@ def accept_customer_invitation():
     ):
         return _error("This business invitation is no longer available.", 410)
 
+    user = db.session.get(MobileUser, tenant.mobile_user_id) if tenant.mobile_user_id else None
+    if user is not None and user.status != "active":
+        return _error("This invitation is linked to an unavailable customer record.", 409)
+    if user is None:
+        full_name = payload.get("full_name") if isinstance(payload, dict) else None
+        if not isinstance(full_name, str) or len(full_name.strip()) < 2:
+            full_name = tenant.legal_name
+        user = MobileUser(
+            full_name=full_name.strip()[:150], email=None, phone=None,
+            email_verified=False, phone_verified=False, status="active",
+        )
+        db.session.add(user)
+        db.session.flush()
+
     connection = db.session.get(BusinessConnection, tenant.connection_id) if tenant.connection_id else None
     if connection is not None and (
         connection.organization_id != organization.id or connection.module_id != module.id
     ):
         return _error("This invitation is not linked to the expected business.", 409)
-    if connection is not None and mobile_account and connection.user_id is not None and connection.mobile_user_id is None:
+    if connection is not None and connection.mobile_user_id not in (None, user.id):
+        return _error("This invitation has already been accepted by another customer.", 409)
+    if connection is not None and connection.user_id is not None:
         return _error("This invitation is already linked to another account.", 409)
-    if connection is not None and not mobile_account and connection.user_id not in (None, user.id):
-        return _error("This invitation has already been accepted by another account.", 409)
     if connection is None:
         connection = BusinessConnection(
             organization_id=organization.id,
             module_id=module.id,
             relationship_type="tenant",
             status=ConnectionStatus.ACTIVE,
-            user_id=None if mobile_account else user.id,
-            mobile_user_id=user.id if mobile_account else None,
+            user_id=None,
+            mobile_user_id=user.id,
         )
         db.session.add(connection)
         db.session.flush()
         tenant.connection_id = connection.id
     else:
-        connection.user_id = None if mobile_account else user.id
-        connection.mobile_user_id = user.id if mobile_account else None
+        connection.user_id = None
+        connection.mobile_user_id = user.id
         connection.status = ConnectionStatus.ACTIVE
         connection.relationship_type = "tenant"
-    tenant.user_id = None if mobile_account else user.id
-    tenant.mobile_user_id = user.id if mobile_account else None
+    tenant.mobile_user_id = user.id
+    access_token = _new_connection_access_token(connection)
     identity_name = _identity_name(user)
     _add_workspace_notification(
         organization.id,
         "mobile.invitation_accepted",
         f"{identity_name} accepted a mobile invitation for {tenant.tenant_number}.",
-        actor_user_id=None if mobile_account else user.id,
+        actor_user_id=None,
         details={"tenant_id": tenant.public_id or tenant.id, "connection_id": connection.id},
     )
     _add_mobile_notification(
@@ -1943,7 +2136,7 @@ def accept_customer_invitation():
         db.session.rollback()
         current_app.logger.exception("Unable to accept a mobile business invitation.")
         return _error("The invitation could not be accepted. Try again.", 500)
-    return jsonify(_connection_json(connection)), 201
+    return jsonify(_connection_json(connection, access_token=access_token)), 201
 
 
 @mobile_api_bp.get("/notifications")
@@ -1957,7 +2150,13 @@ def customer_notifications():
     notification_model = MobileUserNotification if isinstance(identity, MobileUser) else MobileCustomerNotification
     rows = notification_model.query.filter_by(
         **_mobile_identity_filter()
-    ).order_by(notification_model.created_at.desc(), notification_model.id.desc()).limit(limit).all()
+    ).order_by(notification_model.created_at.desc(), notification_model.id.desc()).limit(
+        min(limit * 5, 500)
+    ).all()
+    scoped_connection = getattr(g, "mobile_connection", None)
+    if scoped_connection is not None:
+        rows = [row for row in rows if _notification_matches_connection(row, scoped_connection)]
+    rows = rows[:limit]
     return jsonify({"items": [{
         "notification_id": row.id,
         "title": row.title,
@@ -1978,6 +2177,14 @@ def mark_customer_notifications_read():
     identity = _mobile_identity()
     notification_model = MobileUserNotification if isinstance(identity, MobileUser) else MobileCustomerNotification
     query = notification_model.query.filter_by(**_mobile_identity_filter())
+    scoped_connection = getattr(g, "mobile_connection", None)
+    if scoped_connection is not None:
+        candidates = query.order_by(notification_model.id.desc()).limit(500).all()
+        allowed_ids = [
+            row.id for row in candidates
+            if _notification_matches_connection(row, scoped_connection)
+        ]
+        query = query.filter(notification_model.id.in_(allowed_ids or [-1]))
     if payload.get("all") is True:
         query.filter(notification_model.read_at.is_(None)).update(
             {notification_model.read_at: datetime.utcnow()},
@@ -2044,10 +2251,13 @@ def login():
 def current_profile():
     user = _mobile_identity()
     if isinstance(user, MobileUser):
-        connections = BusinessConnection.query.filter_by(mobile_user_id=user.id).all()
-        connections, error = _reconcile_mobile_connections(
-            connections, hide_ended_property_connections=True
+        scoped_connection = getattr(g, "mobile_connection", None)
+        connections = (
+            [scoped_connection]
+            if scoped_connection is not None
+            else BusinessConnection.query.filter_by(mobile_user_id=user.id).all()
         )
+        connections, error = _reconcile_mobile_connections(connections, hide_ended_property_connections=True)
         if error:
             return error
         return jsonify({
@@ -2156,6 +2366,25 @@ def update_mobile_profile():
             if existing is not None:
                 return _error("This email address is already used by a mobile account.", 409)
             identity.email = email
+    if "phone" in payload:
+        raw_phone = payload.get("phone")
+        phone = None if raw_phone in (None, "") else _normalize_mobile_phone(raw_phone)
+        if raw_phone not in (None, "") and phone is None:
+            return _error("Enter a valid contact phone number or leave it blank.", 400)
+        if phone is not None:
+            matches = MobileUser.query.filter(
+                MobileUser.phone.in_(_phone_lookup_variants(phone)),
+                MobileUser.id != identity.id,
+            ).all()
+            if any(_normalize_mobile_phone(row.phone) == phone for row in matches):
+                return _error("This phone number is already used by a mobile customer.", 409)
+            phone_owner = MobileUserPhone.query.filter_by(phone=phone).first()
+            if phone_owner is not None and phone_owner.mobile_user_id != identity.id:
+                return _error("This phone number is already used by a mobile customer.", 409)
+            if phone_owner is not None:
+                db.session.delete(phone_owner)
+        identity.phone = phone
+        identity.phone_verified = False
     identity.updated_at = datetime.utcnow()
     try:
         db.session.commit()
@@ -2807,7 +3036,12 @@ def get_messages():
     identity_filter = _mobile_identity_filter()
     active_connections = {}
     enabled_modules_by_organization = {}
-    owned_connections = BusinessConnection.query.filter_by(**identity_filter).all()
+    scoped_connection = getattr(g, "mobile_connection", None)
+    owned_connections = (
+        [scoped_connection]
+        if scoped_connection is not None
+        else BusinessConnection.query.filter_by(**identity_filter).all()
+    )
     owned_connections, error = _reconcile_mobile_connections(
         owned_connections, hide_ended_property_connections=True
     )
@@ -2978,7 +3212,17 @@ def send_message():
         }), 201
 
     connection = None
-    if isinstance(identity, MobileUser) and data.get("relationship_id") is not None:
+    scoped_connection = getattr(g, "mobile_connection", None)
+    if scoped_connection is not None:
+        try:
+            connection_id = int(data.get("relationship_id"))
+        except (TypeError, ValueError):
+            return _error("A valid business connection is required.", 400)
+        if connection_id != scoped_connection.id:
+            return _error("Business connection not found.", 404)
+        connection = scoped_connection
+        organization_id = connection.organization_id
+    elif isinstance(identity, MobileUser) and data.get("relationship_id") is not None:
         try:
             connection_id = int(data.get("relationship_id"))
         except (TypeError, ValueError):

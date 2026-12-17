@@ -74,6 +74,12 @@ class BusinessConnection(db.Model):
         index=True,
     )
 
+    # Hash of the phone-held customer credential for this single connection.
+    # The raw capability is returned once and is never persisted server-side.
+    mobile_access_token_hash = db.Column(
+        db.String(64), nullable=True, unique=True, index=True
+    )
+
     module_id = db.Column(
         db.Integer,
         db.ForeignKey("modules.id"),
