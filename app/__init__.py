@@ -138,7 +138,7 @@ def seed_reference_data(app):
     #####################################################################################
     modules = [
         ("Property Management", "Manage properties, tenants, leases, rent collection, and maintenance.", ModuleStatus.ACTIVE),
-        #("Retail & Commerce", "Manage retail branches, inventory, sales, customers, and staff.", ModuleStatus.ACTIVE),
+        ("Retail & Commerce", "Manage retail branches, inventory, sales, customers, and staff.", ModuleStatus.ACTIVE),
         ("Construction", "Manage projects, contractors, materials, budgets, and site activities.", ModuleStatus.ACTIVE),
         #("Hospitality", "Manage hotels, bookings, guests, rooms, and related services.", ModuleStatus.DISABLED),
         #("Agriculture", "Manage crops, livestock, farm activities, equipment, and production.", ModuleStatus.DISABLED),
