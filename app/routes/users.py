@@ -507,7 +507,7 @@ def _wire_role_permissions():
         "property.cleaner": ["property.properties.view"],
 
         "retail.branch_manager": [
-            "retail.view", "retail.products.view", "retail.products.create", "retail.products.edit",
+            "retail.view", "retail.units.create", "retail.products.view", "retail.products.create", "retail.products.edit",
             "retail.products.delete", "retail.inventory.view", "retail.inventory.receive",
             "retail.inventory.adjust", "retail.inventory.transfer", "retail.sales.view",
             "retail.sales.create", "retail.sales.cancel", "retail.sales.refund",
@@ -594,6 +594,16 @@ def sync_builtin_role_permissions():
             message_codes = {"messages.view", "messages.send"}
             existing_codes = {permission.code for permission in role.permissions}
             missing_codes = message_codes - existing_codes
+            if missing_codes:
+                role.permissions.extend(
+                    CorePermission.query.filter(
+                        CorePermission.code.in_(missing_codes)
+                    ).all()
+                )
+        if role_code == "retail.branch_manager":
+            retail_codes = {"retail.units.create"}
+            existing_codes = {permission.code for permission in role.permissions}
+            missing_codes = retail_codes - existing_codes
             if missing_codes:
                 role.permissions.extend(
                     CorePermission.query.filter(

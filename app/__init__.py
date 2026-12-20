@@ -1097,6 +1097,15 @@ def seed_reference_data(app):
         ),
 
         (
+            "retail.units.create",
+            "Create Retail Units",
+            "Add retail branches or units to the organization.",
+            "Retail & Commerce",
+            "create",
+            "Retail & Commerce",
+        ),
+
+        (
             "retail.products.view",
             "View Products",
             "View products and merchandise.",

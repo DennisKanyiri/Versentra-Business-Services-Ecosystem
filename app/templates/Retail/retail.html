@@ -211,8 +211,23 @@
             <div class="modal-header"><h3>Add Retail Unit</h3><button class="modal-close" data-close>&times;</button></div>
             <div class="modal-body">
                 <label>Business / unit name<input type="text" class="input" id="unitFormName"></label>
-                <label>Location<input type="text" class="input" id="unitFormLocation"></label>
-                <label>Address<input type="text" class="input" id="unitFormAddress"></label>
+                <div class="retail-location-field">
+                    <span class="retail-form-label">Location *</span>
+                    <input type="hidden" id="unitFormLocation">
+                    <input type="hidden" id="unitFormLatitude">
+                    <input type="hidden" id="unitFormLongitude">
+                    <button type="button" class="btn btn-secondary" id="retailUnitLocationButton"
+                            data-location-display="address"
+                            data-address-field="unitFormLocation"
+                            data-latitude-field="unitFormLatitude"
+                            data-longitude-field="unitFormLongitude"
+                            onclick="loadlocation(this)">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <span class="location_text">Choose location on map</span>
+                    </button>
+                    <small>Choose the business location on the map for directions and nearby discovery.</small>
+                </div>
+                <label>Address details<input type="text" class="input" id="unitFormAddress" maxlength="255" placeholder="Optional building, street or landmark details"></label>
                 <label>Phone<input type="text" class="input" id="unitFormPhone"></label>
                 <label>Business type<input type="text" class="input" id="unitFormType" placeholder="Supermarket, Mini Mart..."></label>
             </div>
@@ -433,6 +448,9 @@
     border-radius: var(--retail-radius); padding: 18px;
 }
 .retail-card h3 { margin: 0 0 12px; font-size: 14.5px; }
+.retail-location-field { display: flex; flex-direction: column; gap: 7px; }
+.retail-location-field .retail-form-label { font-size: 13px; font-weight: 600; color: var(--retail-text-muted); }
+.retail-location-field small { color: var(--retail-text-muted); font-size: 12px; line-height: 1.45; }
 
 .activity-feed, .mini-list { list-style: none; margin: 0; padding: 0; }
 .activity-feed li, .mini-list li {

@@ -254,13 +254,16 @@ function initializeRetail() {
                 name,
                 location: document.getElementById("unitFormLocation").value.trim(),
                 address: document.getElementById("unitFormAddress").value.trim(),
+                latitude: document.getElementById("unitFormLatitude").value,
+                longitude: document.getElementById("unitFormLongitude").value,
                 phone: document.getElementById("unitFormPhone").value.trim(),
                 business_type: document.getElementById("unitFormType").value.trim() || "General",
             });
             closeModal();
             showToast("Retail unit added", "success");
-            ["unitFormName", "unitFormLocation", "unitFormAddress", "unitFormPhone", "unitFormType"]
+            ["unitFormName", "unitFormLocation", "unitFormAddress", "unitFormLatitude", "unitFormLongitude", "unitFormPhone", "unitFormType"]
                 .forEach(id => document.getElementById(id).value = "");
+            document.querySelector("#retailUnitLocationButton .location_text").textContent = "Choose location on map";
             loadParentView();
         } catch (e) { /* toast shown */ }
     });

@@ -36,7 +36,7 @@ retail_bp = Blueprint(
     "retail",
     __name__,
     url_prefix="/retail",
-    template_folder="../templates/retail",
+    template_folder="../templates/Retail",
     static_folder="../static/retail",
 )
 
@@ -120,7 +120,9 @@ def _branch_permissions(user, branch):
     flags.update({
         "canViewProductsTab": flags["canViewProducts"] or flags["canViewInventory"],
         "canUsePos": flags["canOpenPos"] and flags["canCreateSales"] and flags["canViewProducts"],
-        "canCreateUnit": False,
+        "canCreateUnit": has_workspace_permission(
+            user, "retail.units.create", module_id=branch.module_id,
+        ),
         "canEditBranch": False,
         "canInviteUser": False,
         "canViewPayments": False,
@@ -449,13 +451,24 @@ def retail_page():
         return error
     user, module = context
     branches = _accessible_branches(user, module)
-    if not branches:
-        return _error("Retail access is not available", 403)
-    branch_flags = [_branch_permissions(user, branch) for branch in branches]
-    flags = {
-        key: any(item.get(key, False) for item in branch_flags)
-        for key in branch_flags[0]
-    }
+    if branches:
+        branch_flags = [_branch_permissions(user, branch) for branch in branches]
+        flags = {
+            key: any(item.get(key, False) for item in branch_flags)
+            for key in branch_flags[0]
+        }
+    else:
+        flags = {key: False for key in PERMISSION_FLAGS}
+        flags.update({
+            "canViewProductsTab": False,
+            "canUsePos": False,
+            "canCreateUnit": has_workspace_permission(
+                user, "retail.units.create", module_id=module.id,
+            ),
+            "canEditBranch": False,
+            "canInviteUser": False,
+            "canViewPayments": False,
+        })
     return render_template("retail.html", retail_permissions=flags)
 
 
@@ -466,8 +479,6 @@ def api_overview():
         return error
     user, module = context
     branches = _accessible_branches(user, module)
-    if not branches:
-        return _error("Retail access is not available", 403)
     return jsonify(_overview(user, branches))
 
 
@@ -486,9 +497,78 @@ def api_create_unit():
     if error:
         return error
     user, module = context
-    if not has_workspace_permission(user, "retail.view", module_id=module.id):
-        return _error("Retail access is not available", 403)
-    return _error("Retail branch creation has no seeded permission and is disabled", 501)
+    if not has_workspace_permission(user, "retail.units.create", module_id=module.id):
+        return _error("Creating retail units requires retail.units.create permission", 403)
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return _error("Submit retail unit details as JSON", 400)
+
+    raw_name = payload.get("name")
+    raw_location = payload.get("location")
+    if not isinstance(raw_name, str) or not isinstance(raw_location, str):
+        return _error("Business name and selected location must be text", 400)
+    name = raw_name.strip()
+    location = raw_location.strip()
+    if not name:
+        return _error("Business or unit name is required", 400)
+    if not location:
+        return _error("Select a location on the map before saving", 400)
+    if len(name) > 150 or len(location) > 200:
+        return _error("Name or location is too long", 400)
+
+    try:
+        latitude = float(payload.get("latitude"))
+        longitude = float(payload.get("longitude"))
+        if (
+            not math.isfinite(latitude)
+            or not math.isfinite(longitude)
+            or not -90 <= latitude <= 90
+            or not -180 <= longitude <= 180
+        ):
+            raise ValueError
+    except (TypeError, ValueError):
+        return _error("Choose a valid location with latitude and longitude", 400)
+
+    raw_address = payload.get("address")
+    raw_phone = payload.get("phone")
+    raw_business_type = payload.get("business_type")
+    if any(
+        value is not None and not isinstance(value, str)
+        for value in (raw_address, raw_phone, raw_business_type)
+    ):
+        return _error("Address, phone, and business type must be text", 400)
+    address = (raw_address or location).strip()
+    phone = (raw_phone or "").strip()
+    business_type = (raw_business_type or "General").strip()
+    if len(address) > 255 or len(phone) > 30 or len(business_type) > 100:
+        return _error("Address, phone, or business type is too long", 400)
+
+    branch = Branch(
+        organization_id=user.organization_id,
+        module_id=module.id,
+        name=name,
+        description=location,
+        is_active=True,
+    )
+    try:
+        db.session.add(branch)
+        db.session.flush()
+        db.session.add(RetailBranchProfile(
+            branch_id=branch.id,
+            location=location,
+            address=address,
+            phone=phone or None,
+            business_type=business_type or "General",
+            latitude=latitude,
+            longitude=longitude,
+        ))
+        _activity(branch, f"Retail unit {name} created")
+        db.session.commit()
+        return jsonify(_branch_json(branch, user)), 201
+    except SQLAlchemyError:
+        db.session.rollback()
+        return _error("Unable to save the retail unit. Please try again", 500)
 
 
 @retail_bp.route("/api/units/<unit_id>", methods=["GET"])
