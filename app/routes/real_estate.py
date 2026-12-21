@@ -1367,9 +1367,6 @@ def real_estate_page():
         can_add_property=bool(module and _can_access_property_request(
             user, module.id, "property.properties.create", None
         )),
-        can_view_people=bool(module and _can_access_property_request(
-            user, module.id, "people.view", None
-        )),
     )
 
 

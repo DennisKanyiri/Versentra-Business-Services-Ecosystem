@@ -2561,38 +2561,6 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
   // ---------------------------------------------------------------------
   // EVENT WIRING
   // ---------------------------------------------------------------------
-  function goToPeopleModule() {
-    const url = "/employees/?module=" + encodeURIComponent("Property Management");
-    const router = window.loadPage;
-
-    if (typeof router === "function") {
-      const peopleLink = document.querySelector('.sidebar_menu a[data-page="people"]');
-      if (peopleLink) {
-        router(url, peopleLink, "employees");
-        return;
-      }
-    }
-
-    const mainContent = document.getElementById("mainContent");
-    if (!mainContent) return;
-    mainContent.classList.add("loading");
-    fetch(url, { headers: { "X-Requested-With": "XMLHttpRequest" } })
-      .then(response => {
-        if (!response.ok) throw new Error("Could not load Workers & People.");
-        return response.text();
-      })
-      .then(html => {
-        mainContent.innerHTML = html;
-        if (typeof window.initializeEmployees === "function") {
-          window.initializeEmployees();
-        }
-      })
-      .catch(error => {
-        console.error("Property Management people loading error:", error);
-      })
-      .then(() => mainContent.classList.remove("loading"));
-  }
-
   function wireEvents() {
     els.searchInput.addEventListener("input", onSearchInput);
     els.statusFilter.addEventListener("change", onStatusFilterChange);
@@ -2614,7 +2582,6 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
       }
     });
 
-    root.querySelector('[data-action="open-people"]').addEventListener("click", goToPeopleModule);
     root.querySelector('[data-action="open-add-property"]').addEventListener("click", openAddPropertyForm);
     root.querySelector('[data-action="edit-property"]').addEventListener("click", openEditPropertyForm);
     root.querySelector('[data-action="property-policies"]').addEventListener("click", () => openPropertyPolicies(false));
