@@ -2903,9 +2903,11 @@ def api_property_tenants(property_id):
             row = dict(t)
             if lease:
                 unit = get_unit(lease["unit_id"])
+                tenant_row = g.property_management_rows["tenants"].get(t["id"])
                 row["unit_number"] = unit["unit_number"] if unit else None
                 row["unit_reference"] = t.get("unit_reference") or (unit["unit_number"] if unit else None)
                 row["lease_id"] = lease["id"]
+                row["system_tenant_id"] = tenant_row.id if tenant_row else t.get("system_tenant_id")
                 row["current_lease"] = {
                     "status": lease["status"],
                     "start_date": lease["start_date"],
@@ -2914,7 +2916,8 @@ def api_property_tenants(property_id):
                     "payment_frequency": lease.get("payment_frequency", "Monthly"),
                 }
                 row["invitation_code"] = t.get("invitation_code")
-                row["user_linked"] = bool(t.get("user_id"))
+                row["user_linked"] = bool(t.get("user_id") or t.get("mobile_user_id"))
+                row["mobile_linked"] = bool(t.get("mobile_user_id"))
             out.append(row)
     return success(out)
 

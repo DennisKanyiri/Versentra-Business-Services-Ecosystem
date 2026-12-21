@@ -13,9 +13,11 @@
   const input = document.getElementById('customerMessagesInput');
   const sendButton = document.getElementById('customerMessagesSend');
   const status = document.getElementById('customerMessagesStatus');
+  const badge = document.getElementById('customerMessagesBadge');
   const canReply = dialog.dataset.canReply === 'true';
   let selectedConversationId = null;
   let refreshTimer = null;
+  let badgeTimer = null;
 
   function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -45,13 +47,34 @@
     status.classList.toggle('is_error', isError);
   }
 
+  function updateBadge(count) {
+    if (!badge) return;
+    const unread = Math.max(0, Number(count) || 0);
+    badge.textContent = unread > 9 ? '9+' : String(unread);
+    badge.hidden = unread === 0;
+    openButton.setAttribute(
+      'aria-label',
+      unread ? `${unread} unread tenant conversation${unread === 1 ? '' : 's'}` : 'Open customer messages'
+    );
+  }
+
+  async function refreshBadge() {
+    try {
+      const data = await requestJson('/api/messages/inbox?limit=100');
+      updateBadge(data.unread_count || 0);
+    } catch (error) {
+      // Preserve the last known badge if a background refresh is temporarily unavailable.
+      console.warn('Tenant message badge refresh failed:', error);
+    }
+  }
+
   function renderList(items) {
     if (!items.length) {
       list.innerHTML = '<p class="customer_messages_state">No tenant conversations yet.</p>';
       return;
     }
     list.innerHTML = items.map((item) => `
-      <button class="customer_message_row${String(item.conversation_id) === String(selectedConversationId) ? ' is_selected' : ''}" type="button" data-conversation-id="${escapeHtml(item.conversation_id)}">
+      <button class="customer_message_row${String(item.conversation_id) === String(selectedConversationId) ? ' is_selected' : ''}${item.unread ? ' is_unread' : ''}" type="button" data-conversation-id="${escapeHtml(item.conversation_id)}">
         <span class="customer_message_avatar" aria-hidden="true"><i class="fa-regular fa-user"></i></span>
         <span class="customer_message_row_body">
           <strong>${escapeHtml(item.customer_name || 'Tenant')}</strong>
@@ -85,17 +108,23 @@
     });
     try {
       const data = await requestJson(`/api/messages/inbox/${encodeURIComponent(conversationId)}`);
-      if (String(selectedConversationId) === String(conversationId)) renderThread(data);
+      if (String(selectedConversationId) === String(conversationId)) {
+        renderThread(data);
+        await requestJson(`/api/messages/inbox/${encodeURIComponent(conversationId)}/read`, { method: 'POST' });
+        list.querySelector(`[data-conversation-id="${CSS.escape(String(conversationId))}"]`)?.classList.remove('is_unread');
+        await refreshBadge();
+      }
       setStatus('');
     } catch (error) {
       setStatus(error.message || 'Could not load this conversation.', true);
     }
   }
 
-  async function loadInbox({ keepSelection = true } = {}) {
+  async function loadInbox({ keepSelection = true, targetConversationId = null, draft = '' } = {}) {
     list.innerHTML = '<p class="customer_messages_state">Loading conversations…</p>';
     try {
       const data = await requestJson('/api/messages/inbox?limit=50');
+      updateBadge(data.unread_count || 0);
       renderList(data.items || []);
       if (!data.items?.length) {
         selectedConversationId = null;
@@ -105,20 +134,65 @@
         setStatus('');
         return;
       }
-      const selected = keepSelection && data.items.find((item) => String(item.conversation_id) === String(selectedConversationId));
+      const desiredConversationId = targetConversationId != null
+        ? targetConversationId
+        : keepSelection ? selectedConversationId : null;
+      let selected = desiredConversationId != null
+        ? data.items.find((item) => String(item.conversation_id) === String(desiredConversationId))
+        : null;
+      if (desiredConversationId != null && !selected) {
+        const detail = await requestJson(`/api/messages/inbox/${encodeURIComponent(desiredConversationId)}`);
+        const conversation = detail.conversation || {};
+        selected = {
+          conversation_id: conversation.conversation_id || desiredConversationId,
+          tenant_id: conversation.tenant_id,
+          property_id: conversation.property_id,
+          customer_name: conversation.customer_name,
+          business_name: conversation.business_name,
+          property_name: conversation.property_name,
+          unit_number: conversation.unit_number,
+          last_message: detail.items?.length ? detail.items[detail.items.length - 1].body : '',
+          last_message_at: detail.items?.length ? detail.items[detail.items.length - 1].created_at : null,
+          unread: false,
+        };
+        data.items.unshift(selected);
+        renderList(data.items);
+      }
       const item = selected || data.items[0];
       await loadConversation(item.conversation_id);
+      if (draft && canReply) {
+        input.value = draft;
+        input.focus();
+      }
     } catch (error) {
       list.innerHTML = `<p class="customer_messages_state is_error">${escapeHtml(error.message || 'Could not load conversations.')}</p>`;
       setStatus(error.message || 'Could not load conversations.', true);
     }
   }
 
-  function openInbox() {
+  async function openInbox(options = {}) {
     overlay.hidden = false;
     document.body.classList.add('customer_messages_open');
     openButton.setAttribute('aria-expanded', 'true');
-    loadInbox({ keepSelection: false });
+    let targetConversationId = null;
+    try {
+      if (options.tenantId != null) {
+        const opened = await requestJson('/api/messages/inbox/open', {
+          method: 'POST',
+          body: JSON.stringify({ tenant_id: options.tenantId, property_id: options.propertyId }),
+        });
+        targetConversationId = opened.conversation_id;
+      }
+      await loadInbox({
+        keepSelection: false,
+        targetConversationId,
+        draft: options.draft || '',
+      });
+    } catch (error) {
+      list.innerHTML = `<p class="customer_messages_state is_error">${escapeHtml(error.message || 'Could not open this tenant conversation.')}</p>`;
+      setStatus(error.message || 'Could not open this tenant conversation.', true);
+    }
+    if (refreshTimer) window.clearInterval(refreshTimer);
     refreshTimer = window.setInterval(() => {
       if (overlay.hidden) return;
       loadInbox({ keepSelection: true });
@@ -169,4 +243,11 @@
       sendButton.disabled = false;
     }
   });
+
+  window.UOMSCustomerMessages = {
+    canReply,
+    openForTenant: (options) => openInbox(options || {}),
+  };
+  refreshBadge();
+  badgeTimer = window.setInterval(refreshBadge, 30000);
 })();

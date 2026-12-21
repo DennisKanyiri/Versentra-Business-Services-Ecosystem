@@ -33,6 +33,7 @@ from ..models.core.business_connections import BusinessConnection, ConnectionSta
 from ..models.modules.property.availability_requests import PropertyAvailabilityRequest
 from ..models.modules.property.leases import PropertyLease
 from ..models.modules.property.properties import Property
+from ..models.modules.property.tenants import Tenant as PropertyTenant
 from ..models.modules.property.units import PropertyUnit
 from ..security.workspace_permissions import (
     accessible_resource_ids,
@@ -337,6 +338,23 @@ def _customer_message_conversation(user, conversation_id, permission):
     return (conversation, context) if allowed else (None, None)
 
 
+def _customer_message_read_cursors(user):
+    preference = UserPreference.query.filter_by(user_id=user.id).first()
+    settings = preference.notification_preferences if preference else {}
+    cursors = settings.get("customer_message_reads", {}) if isinstance(settings, dict) else {}
+    return cursors if isinstance(cursors, dict) else {}
+
+
+def _customer_message_is_unread(conversation, latest_message, read_cursors):
+    if latest_message is None or latest_message.sender_mobile_user_id is None:
+        return False
+    try:
+        last_seen_id = int(read_cursors.get(str(conversation.id), 0) or 0)
+    except (TypeError, ValueError):
+        last_seen_id = 0
+    return latest_message.id > last_seen_id
+
+
 @dashboard_bp.get("/api/messages/inbox")
 def customer_messages_inbox_api():
     user = g.dashboard_user
@@ -352,7 +370,7 @@ def customer_messages_inbox_api():
 
     property_module = Module.query.filter_by(name="Property Management").first()
     if property_module is None:
-        return jsonify({"items": [], "limit": limit, "offset": offset, "has_more": False})
+        return jsonify({"items": [], "unread_count": 0, "limit": limit, "offset": offset, "has_more": False})
     organization_wide = (
         has_workspace_permission(user, "messages.view")
         or has_workspace_permission(
@@ -363,7 +381,7 @@ def customer_messages_inbox_api():
         user, "messages.view", property_module.id, "property"
     )
     if property_ids == set():
-        return jsonify({"items": [], "limit": limit, "offset": offset, "has_more": False})
+        return jsonify({"items": [], "unread_count": 0, "limit": limit, "offset": offset, "has_more": False})
 
     conversation_query = (
         MobileUserConversation.query
@@ -420,10 +438,20 @@ def customer_messages_inbox_api():
     latest_by_conversation = {
         row.conversation_id: row for row in latest_rows
     }
+    read_cursors = _customer_message_read_cursors(user)
+    unread_conversation_ids = [
+        conversation.id
+        for conversation, _context in selected
+        if _customer_message_is_unread(
+            conversation, latest_by_conversation.get(conversation.id), read_cursors
+        )
+    ]
     return jsonify({
         "items": [
             {
                 "conversation_id": conversation.id,
+                "tenant_id": context["tenant"].id,
+                "property_id": context["property"].id,
                 "customer_name": context["tenant"].legal_name,
                 "business_name": context["connection"].organization.name,
                 "property_name": context["property"].name,
@@ -437,13 +465,95 @@ def customer_messages_inbox_api():
                     if conversation.id in latest_by_conversation else None
                 ),
                 "updated_at": _customer_message_isoformat(conversation.updated_at),
+                "unread": conversation.id in unread_conversation_ids,
             }
             for conversation, context in selected
         ],
+        "unread_count": len(unread_conversation_ids),
         "limit": limit,
         "offset": offset,
         "has_more": len(rows) == limit,
     })
+
+
+@dashboard_bp.post("/api/messages/inbox/open")
+def open_customer_message_conversation_api():
+    """Open or create the existing message thread for an active mobile tenant."""
+    user = g.dashboard_user
+    if not _customer_message_permission(user, "messages.view") or not _customer_message_permission(user, "messages.send"):
+        return jsonify({"status": "error", "message": "You do not have permission to message tenants."}), 403
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"status": "error", "message": "Submit tenant and property details as JSON."}), 400
+
+    tenant_ref = data.get("tenant_id")
+    if tenant_ref in (None, ""):
+        return jsonify({"status": "error", "message": "A tenant is required."}), 400
+    tenant = PropertyTenant.query.filter_by(
+        organization_id=user.organization_id,
+        public_id=str(tenant_ref),
+    ).first()
+    if tenant is None:
+        try:
+            tenant = PropertyTenant.query.filter_by(
+                id=int(tenant_ref), organization_id=user.organization_id,
+            ).first()
+        except (TypeError, ValueError):
+            tenant = None
+    if tenant is None or tenant.mobile_user_id is None or tenant.connection_id is None:
+        return jsonify({"status": "error", "message": "This tenant has no active UOMS mobile connection."}), 404
+
+    lease = active_lease_for_tenant(tenant)
+    if lease is None or lease.property is None or lease.unit is None:
+        return jsonify({"status": "error", "message": "Messaging is available only for an active tenancy."}), 404
+    property_ref = str(data.get("property_id") or "")
+    if property_ref:
+        property_matches = lease.property.public_id == property_ref
+        if not property_matches and property_ref.startswith("prop-"):
+            try:
+                property_matches = lease.property.id == int(property_ref[5:])
+            except (TypeError, ValueError):
+                property_matches = False
+        if not property_matches:
+            return jsonify({"status": "error", "message": "The tenant is not active at this property."}), 404
+
+    property_module = Module.query.filter_by(name="Property Management").first()
+    connection = BusinessConnection.query.filter_by(
+        id=tenant.connection_id,
+        organization_id=user.organization_id,
+        module_id=property_module.id if property_module else None,
+        mobile_user_id=tenant.mobile_user_id,
+        status=ConnectionStatus.ACTIVE,
+    ).first() if property_module else None
+    if connection is None:
+        return jsonify({"status": "error", "message": "This tenant has no active property connection."}), 404
+
+    conversation = MobileUserConversation.query.filter_by(
+        mobile_user_id=tenant.mobile_user_id,
+        organization_id=user.organization_id,
+        business_connection_id=connection.id,
+    ).first()
+    try:
+        if conversation is None:
+            conversation = MobileUserConversation(
+                mobile_user_id=tenant.mobile_user_id,
+                organization_id=user.organization_id,
+                business_connection_id=connection.id,
+            )
+            db.session.add(conversation)
+            db.session.flush()
+        allowed, context = staff_can_access_customer_conversation(
+            user, conversation, "messages.send"
+        )
+        if not allowed or context["property"].id != lease.property.id:
+            db.session.rollback()
+            return jsonify({"status": "error", "message": "You do not have access to this tenant conversation."}), 404
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Unable to open a tenant message conversation.")
+        return jsonify({"status": "error", "message": "The tenant conversation could not be opened."}), 500
+    return jsonify({"conversation_id": conversation.id})
 
 
 @dashboard_bp.get("/api/messages/inbox/<int:conversation_id>")
@@ -471,6 +581,8 @@ def customer_message_conversation_api(conversation_id):
     return jsonify({
         "conversation": {
             "conversation_id": conversation.id,
+            "tenant_id": context["tenant"].id,
+            "property_id": context["property"].id,
             "customer_name": context["tenant"].legal_name,
             "business_name": context["connection"].organization.name,
             "property_name": context["property"].name,
@@ -490,6 +602,40 @@ def customer_message_conversation_api(conversation_id):
         "offset": offset,
         "has_more": offset + len(messages) < total,
     })
+
+
+@dashboard_bp.post("/api/messages/inbox/<int:conversation_id>/read")
+def mark_customer_message_conversation_read_api(conversation_id):
+    user = g.dashboard_user
+    if not _customer_message_permission(user, "messages.view"):
+        return jsonify({"status": "error", "message": "You do not have permission to view customer messages."}), 403
+    conversation, _context = _customer_message_conversation(
+        user, conversation_id, "messages.view"
+    )
+    if conversation is None:
+        return jsonify({"status": "error", "message": "Conversation not found."}), 404
+    latest_message_id = db.session.query(db.func.max(MobileUserMessage.id)).filter_by(
+        conversation_id=conversation.id
+    ).scalar()
+    if latest_message_id is None:
+        return jsonify({"conversation_id": conversation.id, "unread": False})
+    preference = _settings_user_preference(user)
+    raw_settings = preference.notification_preferences
+    settings = dict(raw_settings) if isinstance(raw_settings, dict) else {}
+    cursors = settings.get("customer_message_reads", {})
+    cursors = dict(cursors) if isinstance(cursors, dict) else {}
+    cursors[str(conversation.id)] = int(latest_message_id)
+    while len(cursors) > 500:
+        cursors.pop(next(iter(cursors)))
+    settings["customer_message_reads"] = cursors
+    preference.notification_preferences = settings
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Unable to mark a tenant conversation as read.")
+        return jsonify({"status": "error", "message": "The conversation read state could not be saved."}), 500
+    return jsonify({"conversation_id": conversation.id, "unread": False})
 
 
 @dashboard_bp.post("/api/messages/inbox/<int:conversation_id>")

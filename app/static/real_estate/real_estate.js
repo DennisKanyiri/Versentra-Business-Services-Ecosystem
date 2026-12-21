@@ -850,7 +850,7 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     state.selectedTenant = null;
   }
 
-  async function openTenantWhatsApp(message) {
+  function openTenantWhatsApp(message) {
     const tenant = state.selectedTenant;
     if (!tenant) return;
     if (!tenant.phone) {
@@ -860,36 +860,50 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
     if (!message) {
       return;
     }
-    try {
-      const response = await fetch("/api/v1/integrations/whatsapp/tenant-message", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-        },
-        body: JSON.stringify({
-          property_id: state.currentPropertyId,
-          tenant_id: tenant.id,
-          message,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.message || result.error || "WhatsApp message could not be sent.");
-      }
-      showToast("WhatsApp message sent.", "success");
-    } catch (error) {
-      showToast(error.message || "WhatsApp message could not be sent.", "error");
+    let phone = String(tenant.phone).trim();
+    let digits = phone.replace(/\D/g, "");
+    if (phone.startsWith("+")) {
+      // wa.me expects the international number without a leading plus.
+    } else if (digits.startsWith("00")) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0")) {
+      // Local Kenyan numbers are stored in national format in this release.
+      digits = `254${digits.slice(1)}`;
     }
+    if (digits.length < 8 || digits.length > 15) {
+      showToast("Use a valid phone number with its country code for WhatsApp.", "error");
+      return;
+    }
+    const url = `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   function sendTenantMessage() {
+    const tenant = state.selectedTenant;
     const message = els.tenantInviteMessage.value.trim();
     if (!message) {
       showToast("Enter a message first.", "error");
       return;
     }
-    openTenantWhatsApp(message);
+    if (!tenant?.mobile_linked) {
+      showToast("This tenant must connect their UOMS mobile account before in-app messaging is available.", "error");
+      return;
+    }
+    const messages = window.UOMSCustomerMessages;
+    if (!messages || typeof messages.openForTenant !== "function") {
+      showToast("Customer messages are unavailable. Refresh the dashboard and try again.", "error");
+      return;
+    }
+    if (!messages.canReply) {
+      showToast("You do not have permission to reply to tenant messages.", "error");
+      return;
+    }
+    closeTenantDetails();
+    messages.openForTenant({
+      tenantId: tenant.system_tenant_id || tenant.id,
+      propertyId: state.currentPropertyId,
+      draft: message,
+    });
   }
 
   function shareTenantInvitation() {
