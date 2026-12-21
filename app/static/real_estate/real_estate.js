@@ -698,7 +698,7 @@ function showOverlayAndModal(overlayEl, modalEl, trigger = null) {
   // ---------- Buildings tab ----------
   function renderBuildingsPanel(buildings) {
     if (!buildings.length) {
-      els.buildingsList.innerHTML = `<p class="re-muted">No buildings yet. Use "+ Building" above to add one.</p>`;
+      els.buildingsList.innerHTML = `<p class="re-muted">No categories yet. Use "+categories" above to add one.</p>`;
       return;
     }
     els.buildingsList.innerHTML = buildings.map(b => `
