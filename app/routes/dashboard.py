@@ -1,4 +1,6 @@
 from datetime import datetime
+from pathlib import Path
+import shutil
 from urllib.parse import quote
 
 from flask import Blueprint, current_app, g, render_template, session, redirect, url_for, request, jsonify
@@ -35,6 +37,7 @@ from ..models.modules.property.leases import PropertyLease
 from ..models.modules.property.properties import Property
 from ..models.modules.property.tenants import Tenant as PropertyTenant
 from ..models.modules.property.units import PropertyUnit
+from ..models.modules.construction.projects import ConstructionSite
 from ..security.workspace_permissions import (
     accessible_resource_ids,
     has_workspace_permission,
@@ -295,6 +298,7 @@ def enforce_dashboard_access():
         "dashboard.dashboard_users": "admin.manage_users",
         "dashboard.dashboard_settings": "dashboard.view",
         "dashboard.settings_api": "dashboard.view",
+        "dashboard.delete_organization": "dashboard.view",
         "dashboard.settings_password": "dashboard.view",
         "dashboard.settings_two_factor_setup": "dashboard.view",
         "dashboard.settings_two_factor_enable": "dashboard.view",
@@ -1105,6 +1109,123 @@ def settings_api():
                 organization.management_scope, "value", organization.management_scope
             ) if is_initial_workspace_owner(user) else ManagementScope.SINGLE_DOMAIN.value,
         },
+    })
+
+
+@dashboard_bp.route("/dashboard/settings/organization/delete", methods=["POST"])
+def delete_organization():
+    user = g.dashboard_user
+    if not is_initial_workspace_owner(user):
+        return _settings_json_error(
+            "Only the initial workspace owner can delete this organization.", 403
+        )
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return _settings_json_error("Submit organization deletion details as JSON.")
+
+    organization = user.organization
+    confirmation_name = payload.get("organization_name")
+    current_password = payload.get("current_password")
+    if not isinstance(confirmation_name, str) or confirmation_name.strip() != organization.name:
+        return _settings_json_error(
+            "Enter the exact workspace name to confirm deletion.", 400
+        )
+    if not isinstance(current_password, str) or not check_password_hash(
+        user.password_hash, current_password
+    ):
+        return _settings_json_error("Current password is incorrect.", 403)
+
+    organization_id = organization.id
+    property_image_urls = []
+    for property_row in Property.query.filter_by(organization_id=organization_id).all():
+        property_image_urls.extend((property_row.image, property_row.viewing_image))
+        for image in property_row.images or []:
+            property_image_urls.append(
+                image.get("url") if isinstance(image, dict) else image
+            )
+        for unit in PropertyUnit.query.filter_by(property_id=property_row.id).all():
+            property_image_urls.extend(unit.images or [])
+    construction_site_ids = [
+        str(row[0]) for row in db.session.query(ConstructionSite.id).filter_by(
+            organization_id=organization_id
+        ).all()
+    ]
+    try:
+        # Reuse the module lifecycle cleanup so dependent property, retail,
+        # construction, branch, connection, and conversation records are
+        # removed in their established dependency order before the workspace.
+        from .workspace_modules import _permanently_delete_module_data
+
+        connection_ids = [
+            str(row[0]) for row in db.session.query(BusinessConnection.id).filter_by(
+                organization_id=organization_id
+            ).all()
+        ]
+        if connection_ids:
+            MobileUserNotification.query.filter(
+                MobileUserNotification.details["business_connection_id"].as_string().in_(connection_ids)
+            ).delete(synchronize_session=False)
+
+        for module in Module.query.order_by(Module.id.asc()).all():
+            _permanently_delete_module_data(organization_id, module)
+
+        db.session.delete(organization)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Workspace deletion failed for organization %s.", organization_id
+        )
+        return _settings_json_error(
+            "Workspace deletion could not be completed. No changes were saved.", 500
+        )
+
+    try:
+        from .real_estate import delete_uploaded_images
+
+        image_failures = delete_uploaded_images(
+            [url for url in property_image_urls if isinstance(url, str) and url]
+        )
+        if image_failures:
+            current_app.logger.warning(
+                "Workspace %s was deleted, but %s property upload(s) could not be removed.",
+                organization_id,
+                len(image_failures),
+            )
+    except Exception:
+        current_app.logger.exception(
+            "Workspace %s was deleted, but property upload cleanup failed.",
+            organization_id,
+        )
+
+    configured_upload_root = current_app.config.get("UOMS_UPLOAD_ROOT")
+    construction_upload_root = (
+        Path(configured_upload_root).resolve() / "construction"
+        if configured_upload_root
+        else Path(current_app.instance_path).resolve() / "uploads" / "construction"
+    ).resolve()
+    for site_id in construction_site_ids:
+        if Path(site_id).name != site_id or site_id in {"", ".", ".."}:
+            continue
+        site_upload_dir = construction_upload_root / site_id
+        try:
+            if site_upload_dir.is_symlink():
+                site_upload_dir.unlink()
+            elif site_upload_dir.is_dir():
+                shutil.rmtree(site_upload_dir)
+        except OSError:
+            current_app.logger.exception(
+                "Workspace %s was deleted, but uploads for construction site %s could not be removed.",
+                organization_id,
+                site_id,
+            )
+
+    session.clear()
+    return jsonify({
+        "status": "success",
+        "message": "Workspace and its associated data were deleted.",
+        "redirect_url": url_for("home.home"),
     })
 
 

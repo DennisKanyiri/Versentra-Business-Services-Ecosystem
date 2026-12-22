@@ -298,6 +298,39 @@
 
                 </div>
 
+                {% if settings_is_owner %}
+                <section class="settings_card settings-danger-zone" aria-labelledby="deleteOrganizationHeading">
+                    <div>
+                        <h3 id="deleteOrganizationHeading">Delete organization</h3>
+                        <p>This permanently removes the workspace, its user access, business records, modules, and connections. Existing payment-provider audit records may be retained under their existing retention rules.</p>
+                    </div>
+                    <button type="button" class="settings-danger-button" id="openDeleteOrganization">
+                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                        Delete organization
+                    </button>
+                </section>
+
+                <dialog class="settings-delete-dialog" id="deleteOrganizationDialog" aria-labelledby="deleteOrganizationDialogTitle">
+                    <form id="deleteOrganizationForm">
+                        <h2 id="deleteOrganizationDialogTitle">Permanently delete organization?</h2>
+                        <p>This cannot be undone. Enter <strong>{{ organization.name|e }}</strong> and your current password to confirm.</p>
+                        <p class="settings-delete-feedback" id="deleteOrganizationFeedback" role="alert" hidden></p>
+                        <div class="form_group">
+                            <label for="deleteOrganizationName">Workspace name</label>
+                            <input type="text" id="deleteOrganizationName" name="organization_name" autocomplete="off" required>
+                        </div>
+                        <div class="form_group">
+                            <label for="deleteOrganizationPassword">Current password</label>
+                            <input type="password" id="deleteOrganizationPassword" name="current_password" autocomplete="current-password" required>
+                        </div>
+                        <div class="settings-delete-actions">
+                            <button type="button" class="settings-delete-cancel" data-close-delete-organization>Cancel</button>
+                            <button type="submit" class="settings-danger-button" id="confirmDeleteOrganization">Delete organization</button>
+                        </div>
+                    </form>
+                </dialog>
+                {% endif %}
+
             </div>
 
 

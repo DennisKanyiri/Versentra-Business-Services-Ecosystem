@@ -10237,6 +10237,51 @@ function initializeSettings() {
         window.alert(message);
     }
 
+    const deleteOrganizationButton = settingsRoot.querySelector("#openDeleteOrganization");
+    const deleteOrganizationDialog = settingsRoot.querySelector("#deleteOrganizationDialog");
+    const deleteOrganizationForm = settingsRoot.querySelector("#deleteOrganizationForm");
+    const deleteOrganizationFeedback = settingsRoot.querySelector("#deleteOrganizationFeedback");
+    if (deleteOrganizationButton && deleteOrganizationDialog && deleteOrganizationForm) {
+        deleteOrganizationButton.addEventListener("click", () => {
+            deleteOrganizationFeedback.hidden = true;
+            deleteOrganizationForm.reset();
+            deleteOrganizationDialog.showModal();
+        });
+
+        deleteOrganizationDialog.querySelectorAll("[data-close-delete-organization]").forEach(button => {
+            button.addEventListener("click", () => deleteOrganizationDialog.close());
+        });
+        deleteOrganizationDialog.addEventListener("click", event => {
+            if (event.target === deleteOrganizationDialog) deleteOrganizationDialog.close();
+        });
+        deleteOrganizationForm.addEventListener("submit", async event => {
+            event.preventDefault();
+            const submitButton = deleteOrganizationForm.querySelector("#confirmDeleteOrganization");
+            const originalText = submitButton.textContent;
+            submitButton.disabled = true;
+            submitButton.textContent = "Deleting...";
+            deleteOrganizationFeedback.hidden = true;
+            try {
+                const result = await settingsRequest(
+                    "/dashboard/settings/organization/delete",
+                    "POST",
+                    {
+                        organization_name: deleteOrganizationForm.elements.organization_name.value.trim(),
+                        current_password: deleteOrganizationForm.elements.current_password.value
+                    }
+                );
+                window.location.assign(result.redirect_url || "/");
+            } catch (error) {
+                deleteOrganizationFeedback.textContent = error.message || "Organization deletion failed.";
+                deleteOrganizationFeedback.hidden = false;
+                deleteOrganizationForm.elements.current_password.value = "";
+            } finally {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+            }
+        });
+    }
+
     function loadSettings() {
         settingsRequest(api, "GET")
             .then(data => {
