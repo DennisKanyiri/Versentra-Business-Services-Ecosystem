@@ -1106,6 +1106,24 @@ def seed_reference_data(app):
         ),
 
         (
+            "retail.units.archive",
+            "Archive and Restore Retail Units",
+            "Archive retail units and restore archived units.",
+            "Retail & Commerce",
+            "edit",
+            "Retail & Commerce",
+        ),
+
+        (
+            "retail.units.delete",
+            "Permanently Delete Retail Units",
+            "Permanently delete archived retail units without retained operational records.",
+            "Retail & Commerce",
+            "delete",
+            "Retail & Commerce",
+        ),
+
+        (
             "retail.products.view",
             "View Products",
             "View products and merchandise.",

@@ -1010,6 +1010,26 @@ def _module_analytics(organization_id, module, start, end, entity_id=None):
     return None
 
 
+def _safe_module_analytics(organization_id, module, start, end, entity_id=None):
+    """Keep one failing module provider from taking down organization analytics."""
+    try:
+        return _module_analytics(organization_id, module, start, end, entity_id)
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception(
+            "Analytics provider failed for organization_id=%s module_id=%s domain=%s",
+            organization_id,
+            module.get("id"),
+            module.get("domain"),
+        )
+        return {
+            "metrics": [],
+            "entities": [],
+            "trend": None,
+            "analytics_error": "Analytics for this business domain could not be loaded. Other analytics remain available.",
+        }
+
+
 @analytics_bp.route("/dashboard/analytics")
 def analytics_partial():
     context, error = _request_context()
@@ -1040,11 +1060,12 @@ def api_organization():
     range_key, start, end = window
     summaries = []
     for module in _analytics_modules_for_user(user, organization.id):
-        analytics = _module_analytics(organization.id, module, start, end)
+        analytics = _safe_module_analytics(organization.id, module, start, end)
         summaries.append({
             **module,
             "entity_count": len(analytics["entities"]) if analytics else 0,
             "summary": analytics["metrics"] if analytics else [],
+            "analytics_error": analytics.get("analytics_error") if analytics else None,
         })
     return jsonify({
         "organization": {"id": organization.id, "name": organization.name},
@@ -1084,7 +1105,7 @@ def api_module(module_id):
         user, "analytics.view", module_id=module_id
     ):
         return jsonify({"error": "You do not have permission to view this module's analytics."}), 403
-    analytics = _module_analytics(organization.id, module, start, end)
+    analytics = _safe_module_analytics(organization.id, module, start, end)
     if analytics is None:
         return jsonify({
             "module": module, "range": range_key, "supported": False,
@@ -1124,9 +1145,11 @@ def api_entity(module_id, entity_id):
         resource_id=entity_id,
     ):
         return jsonify({"error": "You do not have permission to view this analytics entity."}), 403
-    analytics = _module_analytics(organization.id, module, start, end, entity_id)
+    analytics = _safe_module_analytics(organization.id, module, start, end, entity_id)
     if analytics is None:
         return jsonify({"error": "Analytics are not available for this module."}), 404
+    if analytics.get("analytics_error"):
+        return jsonify({"error": analytics["analytics_error"]}), 503
     entity_list = analytics.pop("entities", [])
     entity = entity_list[0] if entity_list else None
     if entity is None:

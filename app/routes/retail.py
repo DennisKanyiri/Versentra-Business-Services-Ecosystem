@@ -123,6 +123,14 @@ def _branch_permissions(user, branch):
         "canCreateUnit": has_workspace_permission(
             user, "retail.units.create", module_id=branch.module_id,
         ),
+        "canArchiveUnit": has_workspace_permission(
+            user, "retail.units.archive", module_id=branch.module_id,
+            resource_type="branch", resource_id=branch.id,
+        ),
+        "canDeleteUnit": has_workspace_permission(
+            user, "retail.units.delete", module_id=branch.module_id,
+            resource_type="branch", resource_id=branch.id,
+        ),
         "canEditBranch": False,
         "canInviteUser": False,
         "canViewPayments": False,
@@ -134,12 +142,14 @@ def _can_read_branch(user, branch):
     return any(_has_permission(user, branch, code) for code in RETAIL_READ_CODES)
 
 
-def _accessible_branches(user, module):
-    branches = Branch.query.filter_by(
+def _accessible_branches(user, module, *, is_active=True):
+    query = Branch.query.filter_by(
         organization_id=user.organization_id,
         module_id=module.id,
-        is_active=True,
-    ).order_by(Branch.name.asc(), Branch.id.asc()).all()
+    )
+    if is_active is not None:
+        query = query.filter(Branch.is_active.is_(is_active))
+    branches = query.order_by(Branch.name.asc(), Branch.id.asc()).all()
     return [branch for branch in branches if _can_read_branch(user, branch)]
 
 
@@ -150,16 +160,18 @@ def _parse_id(value):
         return None
 
 
-def _get_branch(branch_id, user, module):
+def _get_branch(branch_id, user, module, *, is_active=True):
     numeric_id = _parse_id(branch_id)
     if numeric_id is None:
         return None
-    return Branch.query.filter_by(
+    query = Branch.query.filter_by(
         id=numeric_id,
         organization_id=user.organization_id,
         module_id=module.id,
-        is_active=True,
-    ).first()
+    )
+    if is_active is not None:
+        query = query.filter(Branch.is_active.is_(is_active))
+    return query.first()
 
 
 def _authorize_branch(branch_id, codes, *, any_code=False):
@@ -177,6 +189,25 @@ def _authorize_branch(branch_id, codes, *, any_code=False):
     )
     if not allowed:
         return None, _error("You do not have permission for this retail unit", 403)
+    return (user, module, branch), None
+
+
+def _authorize_unit_lifecycle(unit_id, permission_code, *, is_active):
+    context, error = _active_context()
+    if error:
+        return None, error
+    user, module = context
+    branch = _get_branch(unit_id, user, module, is_active=is_active)
+    if branch is None:
+        return None, _error("Retail unit not found", 404)
+    if not has_workspace_permission(
+        user,
+        permission_code,
+        module_id=module.id,
+        resource_type="branch",
+        resource_id=branch.id,
+    ):
+        return None, _error("You do not have permission to manage this retail unit", 403)
     return (user, module, branch), None
 
 
@@ -404,6 +435,12 @@ def retail_page():
             "canCreateUnit": has_workspace_permission(
                 user, "retail.units.create", module_id=module.id,
             ),
+            "canArchiveUnit": has_workspace_permission(
+                user, "retail.units.archive", module_id=module.id,
+            ),
+            "canDeleteUnit": has_workspace_permission(
+                user, "retail.units.delete", module_id=module.id,
+            ),
             "canEditBranch": False,
             "canInviteUser": False,
             "canViewPayments": False,
@@ -429,7 +466,17 @@ def api_list_units():
     if error:
         return error
     user, module = context
-    return jsonify([_branch_json(branch, user) for branch in _accessible_branches(user, module)])
+    status = (request.args.get("status") or "active").strip().lower()
+    if status not in {"active", "archived"}:
+        return _error("Unit status must be active or archived", 400)
+    branches = _accessible_branches(user, module, is_active=(status == "active"))
+    if status == "archived":
+        branches = [
+            branch for branch in branches
+            if _has_permission(user, branch, "retail.units.archive")
+            or _has_permission(user, branch, "retail.units.delete")
+        ]
+    return jsonify([_branch_json(branch, user) for branch in branches])
 
 
 @retail_bp.route("/api/units", methods=["POST"])
@@ -527,6 +574,79 @@ def api_update_unit(unit_id):
     if error:
         return error
     return _error("Retail branch editing has no seeded permission and is disabled", 501)
+
+
+@retail_bp.route("/api/units/<int:unit_id>/archive", methods=["POST"])
+def api_archive_unit(unit_id):
+    authorized, error = _authorize_unit_lifecycle(
+        unit_id, "retail.units.archive", is_active=True,
+    )
+    if error:
+        return error
+    _, _, branch = authorized
+    branch.is_active = False
+    _activity(branch, f"Retail unit {branch.name} archived")
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return _error("Unable to archive the retail unit. Please try again", 500)
+    return jsonify({"id": branch.id, "status": "archived"})
+
+
+@retail_bp.route("/api/units/<int:unit_id>/restore", methods=["POST"])
+def api_restore_unit(unit_id):
+    authorized, error = _authorize_unit_lifecycle(
+        unit_id, "retail.units.archive", is_active=False,
+    )
+    if error:
+        return error
+    _, _, branch = authorized
+    branch.is_active = True
+    _activity(branch, f"Retail unit {branch.name} restored")
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return _error("Unable to restore the retail unit. Please try again", 500)
+    return jsonify({"id": branch.id, "status": "active"})
+
+
+@retail_bp.route("/api/units/<int:unit_id>/permanent", methods=["DELETE"])
+def api_permanently_delete_unit(unit_id):
+    authorized, error = _authorize_unit_lifecycle(
+        unit_id, "retail.units.delete", is_active=False,
+    )
+    if error:
+        return error
+    _, _, branch = authorized
+
+    # Preserve retail financial, stock and employment history. A unit with
+    # operational records can be archived, but not permanently erased.
+    has_sales = RetailSale.query.filter_by(branch_id=branch.id).first() is not None
+    has_stock_history = RetailStockMovement.query.filter_by(branch_id=branch.id).first() is not None
+    has_employees = Employee.query.filter_by(
+        organization_id=branch.organization_id,
+        branch_id=branch.id,
+    ).first() is not None
+    if has_sales or has_stock_history or has_employees:
+        return _error(
+            "This unit has sales, stock, or employee records that must be retained. "
+            "Keep it archived instead of permanently deleting it.",
+            409,
+        )
+
+    try:
+        RetailBranchProfile.query.filter_by(branch_id=branch.id).delete(synchronize_session=False)
+        RetailActivity.query.filter_by(branch_id=branch.id).delete(synchronize_session=False)
+        RetailCustomerBranch.query.filter_by(branch_id=branch.id).delete(synchronize_session=False)
+        RetailProduct.query.filter_by(branch_id=branch.id).delete(synchronize_session=False)
+        db.session.delete(branch)
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        return _error("Unable to permanently delete the retail unit. Please try again", 500)
+    return jsonify({"id": unit_id, "status": "deleted"})
 
 
 @retail_bp.route("/api/units/<unit_id>/activity", methods=["GET"])

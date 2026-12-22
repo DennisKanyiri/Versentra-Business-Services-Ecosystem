@@ -158,7 +158,7 @@
         contentEl.innerHTML = '<div class="analytics-empty">A single-domain organization must have exactly one active module selected before analytics can open its domain view.</div>';
         return;
       }
-      const analyticsCount = state.modules.filter(function (module) { return module.supported; }).length;
+      const analyticsCount = state.modules.filter(function (module) { return module.supported && !module.analytics_error; }).length;
       renderMetrics([
         { label: "Active business domains", value: state.modules.length, format: "count" },
         { label: "Domains with analytics", value: analyticsCount, format: "count" }
@@ -176,7 +176,7 @@
         }).join(" · ");
         return '<button class="analytics-domain-card" type="button" data-module-id="' +
           escapeHtml(module.id) + '"><h3>' + escapeHtml(module.name) + '</h3><div>' +
-          (module.supported ? (summaryText || "No analytical records for this period.") :
+          (module.analytics_error ? escapeHtml(module.analytics_error) : module.supported ? (summaryText || "No analytical records for this period.") :
             "No domain analytics provider is available yet.") + '</div>' +
           (module.supported ? "" : '<div class="analytics-unsupported">Operational module data remains available in its workflow.</div>') +
           "</button>";
@@ -241,6 +241,11 @@
       renderDomainNavigation();
       renderBreadcrumb(module, null);
       scopeEl.textContent = module.name + " analytics";
+      if (data.analytics_error) {
+        renderMetrics([]);
+        contentEl.innerHTML = '<div class="analytics-empty">' + escapeHtml(data.analytics_error) + '</div>';
+        return;
+      }
       if (!data.supported) {
         renderMetrics([]);
         contentEl.innerHTML = '<div class="analytics-empty">Analytical reporting is not yet available for this domain. Continue to use the domain’s operational workflows as usual.</div>';

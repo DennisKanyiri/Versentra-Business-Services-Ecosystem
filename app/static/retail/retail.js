@@ -25,6 +25,8 @@ function initializeRetail() {
         posCart: [],       // [{product_id, name, unit_price, quantity}]
         posPaymentMethod: "Cash",
         posProducts: [],
+        unitStatus: "active",
+        unitSort: "name_asc",
     };
 
     try {
@@ -109,6 +111,16 @@ function initializeRetail() {
         }
     }
 
+    async function apiDelete(path) {
+        try {
+            const res = await fetch(`${API_BASE}${path}`, { method: "DELETE" });
+            return await handleResponse(res);
+        } catch (err) {
+            showToast(err.message || "Network error", "error");
+            throw err;
+        }
+    }
+
     // ---------------------------------------------------------------
     // UTIL
     // ---------------------------------------------------------------
@@ -174,10 +186,11 @@ function initializeRetail() {
     // ---------------------------------------------------------------
     // PARENT VIEW
     // ---------------------------------------------------------------
-    async function loadParentView() {
+    async function loadParentView(status = state.unitStatus) {
+        state.unitStatus = status;
         showParentView();
         try {
-            const units = await apiGet("/units");
+            const units = await apiGet(`/units?status=${encodeURIComponent(status)}`);
             state.units = units;
             renderUnitsGrid(units);
         } catch (e) { /* toast already shown */ }
@@ -186,27 +199,113 @@ function initializeRetail() {
     function renderUnitsGrid(units) {
         const grid = document.getElementById("unitsGrid");
         const emptyState = document.getElementById("unitsEmptyState");
-        if (!units.length) {
+        const noResults = document.getElementById("unitsNoResults");
+        const search = (document.getElementById("unitSearch").value || "").trim().toLocaleLowerCase();
+        const filtered = units.filter(unit => [unit.name, unit.location, unit.address, unit.phone, unit.business_type]
+            .some(value => String(value || "").toLocaleLowerCase().includes(search)));
+        filtered.sort((a, b) => {
+            if (state.unitSort === "recent") {
+                return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+            }
+            const comparison = String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+            return state.unitSort === "name_desc" ? -comparison : comparison;
+        });
+        document.getElementById("unitResultCount").textContent = `${filtered.length} ${filtered.length === 1 ? "unit" : "units"}`;
+        emptyState.hidden = units.length > 0 || state.unitStatus !== "active";
+        noResults.hidden = filtered.length > 0 || emptyState.hidden === false;
+        if (filtered.length === 0) {
             grid.innerHTML = "";
-            emptyState.hidden = false;
+            noResults.textContent = units.length
+                ? "No units match your search."
+                : state.unitStatus === "archived" ? "No archived units." : "";
             return;
         }
         emptyState.hidden = true;
-        grid.innerHTML = units.map(u => `
-            <div class="unit-card" data-unit-id="${u.id}">
-                <span class="unit-badge">${escapeHtml(u.status)}</span>
-                <div class="unit-name">${escapeHtml(u.name)}</div>
-                <div class="unit-location"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(u.location)}</div>
+        noResults.hidden = true;
+        grid.innerHTML = filtered.map(unit => {
+            const permissions = unit.permissions || {};
+            const archived = unit.status === "inactive";
+            const actions = [];
+            if (archived && permissions.canArchiveUnit) {
+                actions.push('<button type="button" data-unit-action="restore"><i class="fa-solid fa-box-open"></i> Restore unit</button>');
+            } else if (!archived && permissions.canArchiveUnit) {
+                actions.push('<button type="button" data-unit-action="archive"><i class="fa-solid fa-box-archive"></i> Archive unit</button>');
+            }
+            if (archived && permissions.canDeleteUnit) {
+                actions.push('<button type="button" class="danger" data-unit-action="permanent"><i class="fa-solid fa-trash-can"></i> Delete permanently</button>');
+            }
+            const menu = actions.length ? `
+                <div class="unit-card-actions">
+                    <button type="button" class="unit-menu-toggle" aria-label="Actions for ${escapeHtml(unit.name)}" aria-expanded="false">
+                        <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                    </button>
+                    <div class="unit-actions-menu" hidden>${actions.join("")}</div>
+                </div>` : "";
+            return `
+            <div class="unit-card" data-unit-id="${unit.id}" data-unit-archived="${archived ? "true" : "false"}" tabindex="0" role="group" aria-label="${escapeHtml(unit.name)}">
+                ${menu}
+                <span class="unit-badge${archived ? " archived" : ""}">${archived ? "Archived" : "Active"}</span>
+                <div class="unit-name">${escapeHtml(unit.name)}</div>
+                <div class="unit-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> ${escapeHtml(unit.location)}</div>
                 <div class="unit-meta">
-                    <span><i class="fa-solid fa-phone"></i> ${escapeHtml(u.phone || "—")}</span>
-                    <span>${escapeHtml(u.business_type)}</span>
+                    <span><i class="fa-solid fa-phone" aria-hidden="true"></i> ${escapeHtml(unit.phone || "No phone number")}</span>
+                    <span>${escapeHtml(unit.business_type)}</span>
                 </div>
-            </div>
-        `).join("");
+            </div>`;
+        }).join("");
         grid.querySelectorAll(".unit-card").forEach(card => {
-            card.addEventListener("click", () => openUnit(card.dataset.unitId));
+            card.addEventListener("click", event => {
+                if (event.target.closest(".unit-card-actions")) return;
+                if (card.dataset.unitArchived === "true") return;
+                openUnit(card.dataset.unitId);
+            });
+            card.addEventListener("keydown", event => {
+                if ((event.key === "Enter" || event.key === " ") && !event.target.closest(".unit-card-actions")) {
+                    event.preventDefault();
+                    if (card.dataset.unitArchived !== "true") openUnit(card.dataset.unitId);
+                }
+            });
+            const toggle = card.querySelector(".unit-menu-toggle");
+            if (!toggle) return;
+            const menu = card.querySelector(".unit-actions-menu");
+            toggle.addEventListener("click", event => {
+                event.stopPropagation();
+                const willOpen = menu.hidden;
+                grid.querySelectorAll(".unit-actions-menu").forEach(other => { other.hidden = true; });
+                grid.querySelectorAll(".unit-menu-toggle").forEach(other => other.setAttribute("aria-expanded", "false"));
+                menu.hidden = !willOpen;
+                toggle.setAttribute("aria-expanded", String(willOpen));
+            });
+            menu.querySelectorAll("[data-unit-action]").forEach(button => {
+                button.addEventListener("click", event => {
+                    event.stopPropagation();
+                    manageUnit(card.dataset.unitId, button.dataset.unitAction, card.querySelector(".unit-name").textContent);
+                });
+            });
         });
     }
+
+    async function manageUnit(unitId, action, name) {
+        if (action === "permanent" && !window.confirm(
+            `Permanently delete "${name}"? This cannot be undone. Units with sales, stock movements or employee records cannot be deleted.`
+        )) return;
+        try {
+            if (action === "permanent") await apiDelete(`/units/${unitId}/permanent`);
+            else await apiPost(`/units/${unitId}/${action}`, {});
+            showToast(action === "archive" ? "Retail unit archived" : action === "restore" ? "Retail unit restored" : "Retail unit permanently deleted", "success");
+            await loadParentView();
+        } catch (e) { /* toast shown */ }
+    }
+
+    document.getElementById("unitSearch").addEventListener("input", () => renderUnitsGrid(state.units));
+    document.getElementById("unitSort").addEventListener("change", event => {
+        state.unitSort = event.target.value;
+        renderUnitsGrid(state.units);
+    });
+    document.getElementById("unitStatusFilter").addEventListener("change", event => {
+        document.getElementById("unitSearch").value = "";
+        loadParentView(event.target.value);
+    });
 
     function showParentView() {
         applyPermissions(state.rootPermissions);
