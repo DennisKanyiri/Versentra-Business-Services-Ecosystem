@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 import math
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session
+from sqlalchemy import func
 from app.models.core.organization_modules import ModuleSubscriptionStatus, OrganizationModule
 from app.models.core.organizations import Organization
 from app.models.core.employee_roles import EmployeeRoleStatus
@@ -14,6 +15,8 @@ from app.models.core.permissions import Permission
 from app.models.core.roles import RoleStatus
 from app.models.core.users import AccountStatus, User
 from app.models.core.employee_payment import EmployeePayment
+from app.models.core.employees import Employee
+from app.models.core.branches import Branch
 from app.models.core.modules import Module
 from app.models.modules.construction.projects import ConstructionRecord, ConstructionSite
 from app.models.modules.construction.procurement import ConstructionProcurementRecord
@@ -31,6 +34,7 @@ from app.models.modules.property.expense_allocation import (
 )
 from app.models.modules.property.rent_payments import PropertyRentPayment
 from app.models.modules.property.units import PropertyUnit
+from app.models.modules.retail.entities import RetailCustomerBranch, RetailProduct, RetailSale
 from app.security.workspace_permissions import (
     account_accessible_module_ids,
     has_workspace_permission,
@@ -50,7 +54,7 @@ _RANGE_DAYS = {"7d": 7, "30d": 30, "90d": 90, "12m": 365}
 _CLOSED_MAINTENANCE_STATUSES = {"completed", "closed", "resolved", "cancelled"}
 _CLOSED_PROCUREMENT_STATUSES = {"completed", "delivered", "cancelled", "rejected", "abandoned"}
 _CONSTRUCTION_ISSUE_TYPES = {"issues", "risks", "safety-incidents", "defects"}
-_PROVIDERS = {"property", "construction"}
+_PROVIDERS = {"property", "construction", "retail"}
 
 
 def _request_context():
@@ -88,6 +92,8 @@ def _domain_for_module(name):
         return "construction"
     if "property" in normalized or "real estate" in normalized:
         return "property"
+    if "retail" in normalized or "commerce" in normalized:
+        return "retail"
     return None
 
 
@@ -878,11 +884,129 @@ def _construction_data(organization_id, start, end, site_id=None):
     return {"metrics": metrics, "entities": entities, "trend": None}
 
 
+def _retail_data(organization_id, module_id, start, end, branch_id=None):
+    branches_query = Branch.query.filter_by(
+        organization_id=organization_id,
+        module_id=module_id,
+        is_active=True,
+    )
+    if branch_id is not None:
+        branches_query = branches_query.filter(Branch.id == branch_id)
+    branches = branches_query.order_by(Branch.name.asc(), Branch.id.asc()).all()
+    if branch_id is not None and not branches:
+        return None
+
+    branch_ids = [branch.id for branch in branches]
+    employees = defaultdict(int)
+    products = defaultdict(int)
+    stock_values = defaultdict(float)
+    customers = defaultdict(int)
+    period_sales = defaultdict(float)
+    period_transactions = defaultdict(int)
+    today_sales = defaultdict(float)
+    today_transactions = defaultdict(int)
+
+    if branch_ids:
+        for row_branch_id, count in db.session.query(
+            Employee.branch_id, func.count(Employee.id)
+        ).filter(
+            Employee.organization_id == organization_id,
+            Employee.branch_id.in_(branch_ids),
+        ).group_by(Employee.branch_id).all():
+            employees[row_branch_id] = count
+
+        for row_branch_id, count, stock_value in db.session.query(
+            RetailProduct.branch_id,
+            func.count(RetailProduct.id),
+            func.coalesce(func.sum(RetailProduct.stock_quantity * RetailProduct.cost_price), 0),
+        ).filter(
+            RetailProduct.organization_id == organization_id,
+            RetailProduct.branch_id.in_(branch_ids),
+            RetailProduct.is_active.is_(True),
+        ).group_by(RetailProduct.branch_id).all():
+            products[row_branch_id] = count
+            stock_values[row_branch_id] = float(stock_value or 0)
+
+        for row_branch_id, count in db.session.query(
+            RetailCustomerBranch.branch_id, func.count(RetailCustomerBranch.id)
+        ).filter(
+            RetailCustomerBranch.organization_id == organization_id,
+            RetailCustomerBranch.branch_id.in_(branch_ids),
+        ).group_by(RetailCustomerBranch.branch_id).all():
+            customers[row_branch_id] = count
+
+        start_at = datetime.combine(start, datetime.min.time())
+        end_at = datetime.combine(end, datetime.min.time())
+        today = date.today()
+        today_start = datetime.combine(today, datetime.min.time())
+        tomorrow_start = datetime.combine(today + timedelta(days=1), datetime.min.time())
+        for row_branch_id, amount, count in db.session.query(
+            RetailSale.branch_id,
+            func.coalesce(func.sum(RetailSale.total_amount), 0),
+            func.count(RetailSale.id),
+        ).filter(
+            RetailSale.organization_id == organization_id,
+            RetailSale.branch_id.in_(branch_ids),
+            RetailSale.timestamp >= start_at,
+            RetailSale.timestamp < end_at,
+        ).group_by(RetailSale.branch_id).all():
+            period_sales[row_branch_id] = float(amount or 0)
+            period_transactions[row_branch_id] = count
+        for row_branch_id, amount, count in db.session.query(
+            RetailSale.branch_id,
+            func.coalesce(func.sum(RetailSale.total_amount), 0),
+            func.count(RetailSale.id),
+        ).filter(
+            RetailSale.organization_id == organization_id,
+            RetailSale.branch_id.in_(branch_ids),
+            RetailSale.timestamp >= today_start,
+            RetailSale.timestamp < tomorrow_start,
+        ).group_by(RetailSale.branch_id).all():
+            today_sales[row_branch_id] = float(amount or 0)
+            today_transactions[row_branch_id] = count
+
+    def unit_metrics(branch):
+        return [
+            {"label": "Employees", "value": employees[branch.id], "format": "count"},
+            {"label": "Products", "value": products[branch.id], "format": "count"},
+            {"label": "Stock Value", "value": round(stock_values[branch.id], 2), "format": "amount", "currency": "KSh"},
+            {"label": "Today's Sales", "value": round(today_sales[branch.id], 2), "format": "amount", "currency": "KSh"},
+            {"label": "Today's Transactions", "value": today_transactions[branch.id], "format": "count"},
+            {"label": "Customers", "value": customers[branch.id], "format": "count"},
+            {"label": "Sales in selected period", "value": round(period_sales[branch.id], 2), "format": "amount", "currency": "KSh"},
+            {"label": "Transactions in selected period", "value": period_transactions[branch.id], "format": "count"},
+        ]
+
+    entities = [{
+        "id": branch.id,
+        "name": branch.name,
+        "status": "Active" if branch.is_active else "Inactive",
+        "metrics": unit_metrics(branch),
+    } for branch in branches]
+    return {
+        "metrics": [
+            {"label": "Retail Units", "value": len(branches), "format": "count"},
+            {"label": "Employees", "value": sum(employees.values()), "format": "count"},
+            {"label": "Products", "value": sum(products.values()), "format": "count"},
+            {"label": "Stock Value", "value": round(sum(stock_values.values()), 2), "format": "amount", "currency": "KSh"},
+            {"label": "Today's Sales", "value": round(sum(today_sales.values()), 2), "format": "amount", "currency": "KSh"},
+            {"label": "Today's Transactions", "value": sum(today_transactions.values()), "format": "count"},
+            {"label": "Customers", "value": sum(customers.values()), "format": "count"},
+            {"label": "Sales in selected period", "value": round(sum(period_sales.values()), 2), "format": "amount", "currency": "KSh"},
+            {"label": "Transactions in selected period", "value": sum(period_transactions.values()), "format": "count"},
+        ],
+        "entities": entities,
+        "trend": None,
+    }
+
+
 def _module_analytics(organization_id, module, start, end, entity_id=None):
     if module["domain"] == "property":
         return _property_data(organization_id, start, end, entity_id)
     if module["domain"] == "construction":
         return _construction_data(organization_id, start, end, entity_id)
+    if module["domain"] == "retail":
+        return _retail_data(organization_id, module["id"], start, end, entity_id)
     return None
 
 
@@ -987,7 +1111,11 @@ def api_entity(module_id, entity_id):
     )
     if module is None:
         return jsonify({"error": "Analytics module not found."}), 404
-    resource_type = "site" if module["domain"] == "construction" else "property"
+    resource_type = {
+        "property": "property",
+        "construction": "site",
+        "retail": "branch",
+    }.get(module["domain"], "")
     if not has_workspace_permission(
         user,
         "analytics.view",

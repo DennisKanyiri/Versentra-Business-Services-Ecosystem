@@ -218,8 +218,10 @@
 
     function renderEntities(entities, module) {
       if (!entities || !entities.length) return "";
+      const heading = module.domain === "property" ? "Property performance"
+        : module.domain === "construction" ? "Project performance" : "Retail unit performance";
       return '<section class="analytics-panel"><h2>' +
-        (module.domain === "property" ? "Property performance" : "Project performance") +
+        heading +
         '</h2><div class="analytics-entity-grid">' +
         entities.map(function (entity) {
           return '<button class="analytics-entity" type="button" data-entity-id="' +
@@ -259,8 +261,11 @@
       renderBreadcrumb(data.module, entity);
       scopeEl.textContent = data.module.name + " · " + entity.name;
       renderMetrics(data.metrics);
+      const emptyMessage = data.module.domain === "retail"
+        ? "Retail unit statistics are shown above."
+        : "No date-based analytical series is available for this record.";
       contentEl.innerHTML = renderTrend(data.trend) ||
-        '<div class="analytics-empty">No date-based analytical series is available for this record.</div>';
+        '<div class="analytics-empty">' + escapeHtml(emptyMessage) + '</div>';
     }
 
     async function loadOverview() {

@@ -184,7 +184,7 @@ def _profile(branch):
     return RetailBranchProfile.query.filter_by(branch_id=branch.id).first()
 
 
-def _branch_json(branch, user, include_overview=False):
+def _branch_json(branch, user):
     profile = _profile(branch)
     data = {
         "id": branch.id,
@@ -199,8 +199,6 @@ def _branch_json(branch, user, include_overview=False):
         "created_at": branch.created_at.isoformat() if branch.created_at else None,
         "permissions": _branch_permissions(user, branch),
     }
-    if include_overview:
-        data["overview"] = _unit_overview(user, branch)
     return data
 
 
@@ -307,65 +305,6 @@ def _activity(branch, message):
         branch_id=branch.id,
         message=message[:255],
     ))
-
-
-def _unit_overview(user, branch):
-    can_products = _has_permission(user, branch, "retail.products.view")
-    can_inventory = _has_permission(user, branch, "retail.inventory.view")
-    can_sales = _has_permission(user, branch, "retail.sales.view")
-    can_people = _has_permission(user, branch, "people.view")
-    can_customers = _has_permission(user, branch, "retail.customers.view")
-    today_start = datetime.combine(date.today(), time.min)
-    today_end = datetime.combine(date.today(), time.max)
-    product_query = RetailProduct.query.filter_by(
-        organization_id=branch.organization_id,
-        branch_id=branch.id,
-        is_active=True,
-    )
-    attendance_query = EmployeeAttendance.query.join(
-        Employee, EmployeeAttendance.employee_id == Employee.id
-    ).filter(
-        Employee.organization_id == branch.organization_id,
-        Employee.branch_id == branch.id,
-        EmployeeAttendance.organization_id == branch.organization_id,
-        EmployeeAttendance.attendance_date == date.today(),
-    )
-    employee_query = Employee.query.filter_by(
-        organization_id=branch.organization_id, branch_id=branch.id,
-    )
-    customer_query = RetailCustomerBranch.query.filter_by(
-        organization_id=branch.organization_id, branch_id=branch.id,
-    )
-    sales_today, transactions_today = (0, 0)
-    if can_sales:
-        sales_today, transactions_today = db.session.query(
-            func.coalesce(func.sum(RetailSale.total_amount), 0),
-            func.count(RetailSale.id),
-        ).filter(
-            RetailSale.organization_id == branch.organization_id,
-            RetailSale.branch_id == branch.id,
-            RetailSale.timestamp >= today_start,
-            RetailSale.timestamp <= today_end,
-        ).one()
-    products_count = product_query.count() if can_products or can_inventory else 0
-    low_stock = product_query.filter(
-        RetailProduct.stock_quantity <= RetailProduct.low_stock_threshold
-    ).count() if can_inventory else 0
-    present = attendance_query.filter(
-        EmployeeAttendance.status.in_(("present", "completed"))
-    ).count() if can_people else 0
-    customer_count = customer_query.count() if can_customers else 0
-    employee_count = employee_query.count() if can_people else 0
-    return {
-        "sales_today": float(sales_today),
-        "transactions_today": transactions_today,
-        "products": products_count,
-        "low_stock_items": low_stock,
-        "employees": employee_count,
-        "present_employees": present,
-        "customers": customer_count,
-        "pending_payments": 0,
-    }
 
 
 def _overview(user, branches):
@@ -478,6 +417,8 @@ def api_overview():
     if error:
         return error
     user, module = context
+    if not has_workspace_permission(user, "analytics.view", module_id=module.id):
+        return _error("You do not have permission to view retail analytics", 403)
     branches = _accessible_branches(user, module)
     return jsonify(_overview(user, branches))
 
@@ -577,7 +518,7 @@ def api_get_unit(unit_id):
     if error:
         return error
     user, _, branch = authorized
-    return jsonify(_branch_json(branch, user, include_overview=True))
+    return jsonify(_branch_json(branch, user))
 
 
 @retail_bp.route("/api/units/<unit_id>", methods=["PUT"])

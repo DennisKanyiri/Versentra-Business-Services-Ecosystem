@@ -177,36 +177,10 @@ function initializeRetail() {
     async function loadParentView() {
         showParentView();
         try {
-            const [overview, units] = await Promise.all([
-                apiGet("/overview"),
-                apiGet("/units"),
-            ]);
+            const units = await apiGet("/units");
             state.units = units;
-            renderOverviewCards(overview);
             renderUnitsGrid(units);
         } catch (e) { /* toast already shown */ }
-    }
-
-    function renderOverviewCards(overview) {
-        const container = document.getElementById("overviewCards");
-        const cards = [["Retail Units", overview.units, "fa-store"]];
-        if (state.permissions.canViewEmployees) cards.push(["Employees", overview.employees, "fa-users"]);
-        if (state.permissions.canViewProducts || state.permissions.canViewInventory) {
-            cards.push(["Products", overview.products, "fa-boxes-stacked"]);
-        }
-        if (state.permissions.canViewInventory) cards.push(["Stock Value", money(overview.stock_value), "fa-warehouse"]);
-        if (state.permissions.canViewSales) {
-            cards.push(["Today's Sales", money(overview.sales_today), "fa-chart-line"]);
-            cards.push(["Today's Transactions", overview.transactions_today, "fa-receipt"]);
-        }
-        if (state.permissions.canViewCustomers) cards.push(["Customers", overview.customers, "fa-user-group"]);
-        container.innerHTML = cards.map(([label, value, icon]) => `
-            <div class="stat-card">
-                <i class="fa-solid ${icon} stat-icon"></i>
-                <div class="stat-label">${label}</div>
-                <div class="stat-value">${value}</div>
-            </div>
-        `).join("");
     }
 
     function renderUnitsGrid(units) {
@@ -344,35 +318,14 @@ function initializeRetail() {
     // ---- Overview ----
     async function loadOverviewTab(unitId) {
         try {
-            const requests = [apiGet(`/units/${unitId}`)];
-            if (state.permissions.canViewRetail) requests.push(apiGet(`/units/${unitId}/activity`));
-            if (state.permissions.canViewProducts || state.permissions.canViewInventory) {
-                requests.push(apiGet(`/units/${unitId}/products`));
-            }
+            const requests = [];
+            const activityIndex = state.permissions.canViewRetail
+                ? requests.push(apiGet(`/units/${unitId}/activity`)) - 1 : null;
+            const productsIndex = state.permissions.canViewProducts || state.permissions.canViewInventory
+                ? requests.push(apiGet(`/units/${unitId}/products`)) - 1 : null;
             const results = await Promise.all(requests);
-            const unit = results[0];
-            const activity = state.permissions.canViewRetail ? results[1] : [];
-            const products = state.permissions.canViewProducts || state.permissions.canViewInventory
-                ? results[results.length - 1] : [];
-            const ov = unit.overview;
-            const cards = [];
-            if (state.permissions.canViewSales) {
-                cards.push(["Today's Sales", money(ov.sales_today)]);
-                cards.push(["Today's Transactions", ov.transactions_today]);
-            }
-            if (state.permissions.canViewProducts || state.permissions.canViewInventory) cards.push(["Products", ov.products]);
-            if (state.permissions.canViewInventory) cards.push(["Low Stock", ov.low_stock_items]);
-            if (state.permissions.canViewEmployees) {
-                cards.push(["Employees", ov.employees]);
-                cards.push(["Present Today", ov.present_employees]);
-            }
-            if (state.permissions.canViewCustomers) cards.push(["Customers", ov.customers]);
-            document.getElementById("unitOverviewCards").innerHTML = cards.map(([label, value]) => `
-                <div class="stat-card">
-                    <div class="stat-label">${label}</div>
-                    <div class="stat-value">${value}</div>
-                </div>
-            `).join("");
+            const activity = activityIndex === null ? [] : results[activityIndex];
+            const products = productsIndex === null ? [] : results[productsIndex];
 
             const feed = document.getElementById("unitActivityFeed");
             feed.innerHTML = state.permissions.canViewRetail && activity.length
