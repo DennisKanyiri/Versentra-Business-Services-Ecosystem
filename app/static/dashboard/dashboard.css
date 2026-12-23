@@ -183,9 +183,70 @@ body.sidebar-open .topbar{
     margin-bottom:3px;
 }
 
-.breadcrumb span{
-    color:#6b7280;
-    font-size:13px;
+.system-breadcrumb{
+    display:flex;
+    align-items:center;
+    gap:7px;
+    width:max-content;
+    max-width:min(54vw, 540px);
+    min-height:30px;
+    padding:4px 9px;
+    overflow-x:auto;
+    border:1px solid #dbe5f2;
+    border-radius:9px;
+    background:#f5f8fc;
+    color:#64748b;
+    scrollbar-width:none;
+}
+
+.system-breadcrumb::-webkit-scrollbar{
+    display:none;
+}
+
+.system-breadcrumb a,
+.system-breadcrumb [aria-current="page"]{
+    display:inline-flex;
+    flex:0 0 auto;
+    align-items:center;
+    gap:6px;
+    min-height:26px;
+    color:#52637b;
+    font-size:12px;
+    font-weight:600;
+    text-decoration:none;
+    white-space:nowrap;
+}
+
+.system-breadcrumb a{
+    padding:3px 6px;
+    border-radius:6px;
+    color:#2457a6;
+}
+
+.system-breadcrumb a:hover{
+    background:#e8f0fc;
+    color:#17448e;
+}
+
+.system-breadcrumb a[aria-current="page"]{
+    color:#172b4d;
+    font-weight:700;
+}
+
+.system-breadcrumb a:focus-visible{
+    outline:2px solid #2563eb;
+    outline-offset:1px;
+}
+
+.system-breadcrumb .breadcrumb-separator{
+    flex:0 0 auto;
+    color:#9aa8ba;
+    font-size:10px;
+}
+
+.system-breadcrumb [aria-current="page"]{
+    color:#172b4d;
+    font-weight:700;
 }
 
 #toggleSidebar{
@@ -4954,7 +5015,24 @@ body.sidebar-open .topbar{
 
 @media(max-width:1000px){
     .breadcrumb{
-        display:none;
+        display:block;
+        min-width:0;
+    }
+
+    .breadcrumb h2{
+        font-size:18px;
+        margin-bottom:3px;
+    }
+
+    .system-breadcrumb{
+        max-width:52vw;
+        min-height:27px;
+        padding:2px 6px;
+    }
+
+    .system-breadcrumb a,
+    .system-breadcrumb [aria-current="page"]{
+        font-size:11px;
     }
 
     #mainContent{
@@ -4971,6 +5049,11 @@ body.sidebar-open .topbar{
     .topbar{
         padding:0 12px;
         position: static;
+    }
+
+    .topbar_left{
+        min-width:0;
+        gap:10px;
     }
 
     .icon_btn{
@@ -5002,6 +5085,21 @@ body.sidebar-open .topbar{
 
     #mainContent{
         margin:10px 12px 0;
+    }
+}
+
+@media(max-width:600px){
+    .system-breadcrumb{
+        max-width:43vw;
+    }
+
+    .breadcrumb h2{
+        font-size:16px;
+    }
+
+    .system-breadcrumb a,
+    .system-breadcrumb [aria-current="page"]{
+        font-size:10px;
     }
 }
 

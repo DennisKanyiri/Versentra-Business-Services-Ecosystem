@@ -1041,6 +1041,8 @@ function logoutUser() {
 
 const mainContent = document.getElementById("mainContent");
 const navigationLinks = document.querySelectorAll(".sidebar_menu a[data-page]");
+const systemBreadcrumb = document.getElementById("systemBreadcrumb");
+const systemBreadcrumbTitle = document.getElementById("systemBreadcrumbTitle");
 const profileDropdown = document.querySelector(".profile_dropdown");
 const profileMenuButton = document.getElementById("profileMenuButton");
 const userProfile = document.querySelector("#profileMenu a[data-page='profile']");
@@ -1052,6 +1054,106 @@ const billingGatedControls = [
     ".topbar select",
 ].join(",");
 let billingRequiredSnackbarTimer = null;
+
+const systemPageLabels = {
+    overview: "Overview",
+    analytics: "Analytics",
+    reports: "Reports",
+    people: "People",
+    finances: "Finance",
+    calendar: "Calendar",
+    settings: "Settings",
+    profile: "Profile",
+    billing: "Billing",
+};
+const peoplePageLabels = {
+    users: "Users",
+    employees: "Employees",
+    suppliers: "Suppliers",
+    customers: "Customers",
+};
+
+function renderSystemBreadcrumb(items) {
+    if (!systemBreadcrumb || !items.length) return;
+    const current = items[items.length - 1];
+    if (systemBreadcrumbTitle) systemBreadcrumbTitle.textContent = current.label;
+    systemBreadcrumb.replaceChildren();
+
+    items.forEach((item, index) => {
+        if (index > 0) {
+            const separator = document.createElement("i");
+            separator.className = "fa-solid fa-chevron-right breadcrumb-separator";
+            separator.setAttribute("aria-hidden", "true");
+            systemBreadcrumb.append(separator);
+        }
+
+        if (item.current && item.page !== "home") {
+            const label = document.createElement("span");
+            label.textContent = item.label;
+            label.setAttribute("aria-current", "page");
+            systemBreadcrumb.append(label);
+            return;
+        }
+
+        const link = document.createElement("a");
+        link.href = item.href;
+        link.dataset.breadcrumbPage = item.page;
+        if (item.current) link.setAttribute("aria-current", "page");
+        if (item.page === "home") {
+            const homeIcon = document.createElement("i");
+            homeIcon.className = "fa-solid fa-house";
+            homeIcon.setAttribute("aria-hidden", "true");
+            link.append(homeIcon);
+        }
+        const label = document.createElement("span");
+        label.textContent = item.label;
+        link.append(label);
+        systemBreadcrumb.append(link);
+    });
+}
+
+function updateSystemBreadcrumb(page, clickedLink = null) {
+    const homeItem = { label: "Dashboard", href: "/dashboard", page: "home" };
+    if (page === "home") {
+        renderSystemBreadcrumb([{ ...homeItem, current: true }]);
+        return;
+    }
+
+    if (peoplePageLabels[page]) {
+        const peopleLink = Array.from(navigationLinks).find(link => link.dataset.page === "people");
+        renderSystemBreadcrumb([
+            homeItem,
+            {
+                label: "People",
+                href: peopleLink?.getAttribute("href") || "/dashboard/people",
+                page: "people",
+            },
+            { label: peoplePageLabels[page], current: true },
+        ]);
+        return;
+    }
+
+    const isSidebarNavigation = Array.from(navigationLinks).includes(clickedLink);
+    if (page === "people" || isSidebarNavigation || page === "profile" || page === "billing") {
+        const linkLabel = clickedLink?.querySelector("span")?.textContent.trim();
+        const label = systemPageLabels[page] || linkLabel || "Page";
+        renderSystemBreadcrumb([
+            homeItem,
+            { label, current: true },
+        ]);
+    }
+}
+
+systemBreadcrumb?.addEventListener("click", event => {
+    const link = event.target instanceof Element
+        ? event.target.closest("a[data-breadcrumb-page]")
+        : null;
+    if (!link) return;
+    event.preventDefault();
+    loadPage(link.href, null, link.dataset.breadcrumbPage);
+});
+
+updateSystemBreadcrumb("home");
 
 function showBillingConfigurationRequiredSnackbar() {
     let snackbar = document.getElementById("billingConfigurationRequiredSnackbar");
@@ -1186,6 +1288,7 @@ async function loadPage(url, clickedLink = null, pageOverride = null) {
     const page = pageOverride || clickedLink?.dataset?.page;
 
     if (page && page === "home") {
+      updateSystemBreadcrumb("home", clickedLink);
       if (mainContent.dataset.dashboardView === "multi_domain" &&
           mainContent.dataset.billingRequired !== "true") {
         loadDashboardHome();
@@ -1218,6 +1321,7 @@ async function loadPage(url, clickedLink = null, pageOverride = null) {
         const html = await response.text();
         clearBillingCountdowns(mainContent);
         mainContent.innerHTML = html;
+        updateSystemBreadcrumb(page, clickedLink);
 
         // Change the sidebar only for an actual sidebar click. Page fragments
         // such as Employees and Suppliers may be opened from inside People;
@@ -12382,6 +12486,7 @@ async function loadDashboardHome() {
         mainContent.dataset.moduleName = "";
         mainContent.dataset.moduleCode = "";
         mainContent.dataset.moduleStatus = "";
+        updateSystemBreadcrumb("home");
         initializeDashboardHome();
         document.querySelectorAll(".sidebar_menu li").forEach((item) => item.classList.remove("active"));
         const homeLink = document.querySelector('.sidebar_menu a[data-page="home"]');
