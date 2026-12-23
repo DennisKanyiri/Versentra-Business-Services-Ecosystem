@@ -8,7 +8,7 @@
             <div class="profile_avatar_wrapper">
 
                 <img
-                    src="{{ url_for('dashboard.static', filename='profile.jpg') }}"
+                    src="{{ url_for('dashboard.profile_photo', v=user.updated_at.timestamp() if user.updated_at else 0) }}"
                     alt="Profile photo"
                     class="profile_avatar"
                     id="profileAvatar">
@@ -26,16 +26,26 @@
                 <input
                     type="file"
                     id="avatarInput"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
                     hidden>
+
+                <button
+                    class="remove_avatar_btn"
+                    id="removeAvatarBtn"
+                    type="button"
+                    {% if not user.profile_photo %}hidden{% endif %}
+                    aria-label="Remove profile photo"
+                    title="Remove profile photo">
+                    <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                </button>
 
             </div>
 
             <div class="profile_identity_info">
 
-                <h1>{{ user.name }}</h1>
+                <h1 id="profileNameDisplay">{{ user.name }}</h1>
 
-                <p>
+                <p id="profileEmailDisplay">
                     <i class="fa-regular fa-envelope"></i>
                     {{ user.email }}
                 </p>
@@ -146,7 +156,8 @@
 
                         <input
                             type="text"
-                            value="{{ user.role.name if user.role else 'Not assigned' }}"
+                            id="profileRole"
+                            value="{{ role_label }}"
                             disabled>
 
                     </div>
@@ -176,6 +187,8 @@
                     </button>
 
                 </div>
+
+                <p class="profile-feedback" id="profileFeedback" role="status" aria-live="polite" hidden></p>
 
             </form>
 
@@ -242,7 +255,7 @@
                     <span>Your Role</span>
 
                     <strong>
-                        {{ user.role.name if user.role else 'Not assigned' }}
+                        <span id="profileRoleDisplay">{{ role_label }}</span>
                     </strong>
 
                 </div>
@@ -315,8 +328,16 @@
                     <h3>Two-Factor Authentication</h3>
 
                     <p>
-                        Add an extra layer of security to your account.
+                        Setup is unavailable in this release.
                     </p>
+
+                    <small class="profile-release-note" id="twoFactorReleaseNote">
+                        {% if user.two_factor_enabled %}
+                            Two-factor authentication is currently enabled; changes are unavailable here.
+                        {% else %}
+                            Two-factor setup will be available in a later release.
+                        {% endif %}
+                    </small>
 
                 </div>
 
@@ -325,6 +346,8 @@
                     <input
                         type="checkbox"
                         id="twoFactorToggle"
+                        disabled
+                        aria-describedby="twoFactorReleaseNote"
                         {% if user.two_factor_enabled %}checked{% endif %}>
 
                     <span class="slider"></span>
@@ -398,3 +421,27 @@
     </div>
 
 </section>
+
+<dialog class="profile-password-dialog" id="profilePasswordDialog" aria-labelledby="profilePasswordTitle">
+    <form id="profilePasswordForm" method="dialog">
+        <div class="profile-password-header">
+            <div>
+                <span class="profile-password-eyebrow">Account security</span>
+                <h2 id="profilePasswordTitle">Change password</h2>
+                <p>Confirm your current password, then enter and confirm a new one.</p>
+            </div>
+            <button class="profile-password-close" type="button" data-close-profile-password aria-label="Close password dialog">&times;</button>
+        </div>
+        <label for="profileCurrentPassword">Current password</label>
+        <input id="profileCurrentPassword" name="current_password" type="password" autocomplete="current-password" required>
+        <label for="profileNewPassword">New password</label>
+        <input id="profileNewPassword" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+        <label for="profileConfirmPassword">Confirm new password</label>
+        <input id="profileConfirmPassword" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+        <p class="profile-password-feedback" id="profilePasswordFeedback" role="status" aria-live="polite" hidden></p>
+        <div class="profile-password-actions">
+            <button type="button" class="cancel_profile_btn" data-close-profile-password>Cancel</button>
+            <button type="submit" class="save_profile_btn" id="profilePasswordSubmit">Update password</button>
+        </div>
+    </form>
+</dialog>

@@ -1,9 +1,10 @@
 from datetime import datetime
 from pathlib import Path
 import shutil
+import uuid
 from urllib.parse import quote
 
-from flask import Blueprint, current_app, g, render_template, session, redirect, url_for, request, jsonify
+from flask import Blueprint, current_app, g, render_template, session, redirect, url_for, request, jsonify, send_from_directory
 from werkzeug.security import check_password_hash, generate_password_hash
 from ..models.core.users import User
 from ..models.core.organizations import BUSINESS_TYPES, Organization, ManagementScope
@@ -22,6 +23,7 @@ from ..services.workspace_billing_access import (
 )
 from ..models.core.organization_modules import ModuleSubscriptionStatus
 from ..models.core.users import AccountStatus
+from ..models.core.roles import RoleStatus
 from ..models.core.user_preferences import UserPreference, WorkspaceNotification
 from ..models.mobile import (
     MobileUserConversation,
@@ -306,6 +308,8 @@ def enforce_dashboard_access():
         "dashboard.settings_notifications": "admin.manage_permissions",
         "dashboard.dashboard_finance": "finance.view",
         "dashboard.profile": "dashboard.view",
+        "dashboard.profile_update": "dashboard.view",
+        "dashboard.profile_password": "dashboard.view",
         "dashboard.dashboard_location": "dashboard.view",
         "dashboard.create_partial": "dashboard.view",
         "dashboard.modules_overview": "dashboard.view",
@@ -1643,10 +1647,13 @@ def settings_password():
         return _settings_json_error("Submit password details as a JSON object.")
     current_password = payload.get("current_password")
     new_password = payload.get("new_password")
+    confirm_password = payload.get("confirm_password")
     if not isinstance(current_password, str) or not check_password_hash(user.password_hash, current_password):
         return _settings_json_error("Current password is incorrect.", 403)
     if not isinstance(new_password, str) or len(new_password) < 8:
         return _settings_json_error("New password must contain at least 8 characters.")
+    if confirm_password is not None and confirm_password != new_password:
+        return _settings_json_error("The new password and confirmation do not match.")
     if current_password == new_password:
         return _settings_json_error("Choose a password different from your current password.")
     try:
@@ -1660,6 +1667,21 @@ def settings_password():
         return _settings_json_error("Unable to update the password.", 500)
     session.clear()
     return jsonify({"status": "success", "message": "Password changed. Sign in again on your devices."})
+
+
+@dashboard_bp.route("/dashboard/profile/password", methods=["POST"])
+def profile_password():
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return _settings_json_error("This request could not be verified.", 400)
+    payload = request.get_json(silent=True)
+    if (
+        not isinstance(payload, dict)
+        or not isinstance(payload.get("new_password"), str)
+        or not isinstance(payload.get("confirm_password"), str)
+        or payload["new_password"] != payload["confirm_password"]
+    ):
+        return _settings_json_error("The new password and confirmation do not match.")
+    return settings_password()
 
 
 @dashboard_bp.route("/dashboard/settings/two-factor/setup", methods=["POST"])
@@ -1745,12 +1767,219 @@ def dashboard_finance():
 @dashboard_bp.route("/dashboard/profile", methods=["GET"])
 def profile():
     user = g.dashboard_user
+    role_label = "Workspace owner" if is_initial_workspace_owner(user) else "No role assigned"
+    if (
+        role_label != "Workspace owner"
+        and user.employee is not None
+        and user.employee.organization_id == user.organization_id
+    ):
+        role_names = []
+        for assignment in user.employee.role_assignments:
+            role = assignment.role
+            if (
+                assignment.is_active()
+                and role is not None
+                and role.status == RoleStatus.ACTIVE
+                and role.organization_id in (None, user.organization_id)
+                and role.name not in role_names
+            ):
+                role_names.append(role.name)
+        if role_names:
+            role_label = ", ".join(sorted(role_names, key=str.casefold))
 
     # Return only the profile partial
     return render_template(
         "dashboard/partials/profile.html",
-        user=user
+        user=user,
+        role_label=role_label,
     )
+
+
+def _profile_upload_directory():
+    configured_root = current_app.config.get("UOMS_UPLOAD_ROOT")
+    upload_root = (
+        Path(configured_root).expanduser().resolve()
+        if configured_root
+        else (Path(current_app.instance_path) / "uploads").resolve()
+    )
+    profiles = upload_root / "profiles"
+    profiles.mkdir(parents=True, exist_ok=True)
+    profiles = profiles.resolve()
+    if profiles.parent != upload_root:
+        raise RuntimeError("Profile upload directory must remain inside UOMS upload storage.")
+    return profiles
+
+
+def _profile_photo_path(user, directory):
+    filename = user.profile_photo or ""
+    if (
+        not filename
+        or Path(filename).name != filename
+        or not filename.startswith(f"profile_{user.id}_")
+    ):
+        return None
+    candidate = (directory / filename).resolve()
+    if candidate.parent != directory or not candidate.is_file():
+        return None
+    return candidate
+
+
+def _delete_profile_photo_file(user_id, filename, directory):
+    if not filename or Path(filename).name != filename or not filename.startswith(f"profile_{user_id}_"):
+        return
+    candidate = (directory / filename).resolve()
+    if candidate.parent == directory:
+        try:
+            candidate.unlink(missing_ok=True)
+        except OSError:
+            current_app.logger.warning("Could not remove replaced profile photo %s.", filename)
+
+
+@dashboard_bp.route("/dashboard/profile/photo", methods=["GET", "POST", "DELETE"])
+def profile_photo():
+    user = g.dashboard_user
+    try:
+        directory = _profile_upload_directory()
+    except (OSError, RuntimeError):
+        current_app.logger.exception("Profile upload storage is unavailable.")
+        return jsonify({"status": "error", "message": "Profile photo storage is unavailable."}), 500
+
+    if request.method == "GET":
+        photo_path = _profile_photo_path(user, directory)
+        if photo_path is not None:
+            return send_from_directory(directory, photo_path.name, max_age=0)
+        return send_from_directory(dashboard_bp.static_folder, "profile.jpg", max_age=0)
+
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return jsonify({"status": "error", "message": "This request could not be verified."}), 400
+
+    old_filename = user.profile_photo
+    if request.method == "DELETE":
+        user.profile_photo = None
+        try:
+            db.session.commit()
+        except SQLAlchemyError:
+            db.session.rollback()
+            current_app.logger.exception("Profile photo removal failed for user %s.", user.id)
+            return jsonify({"status": "error", "message": "Unable to remove the profile photo."}), 500
+        _delete_profile_photo_file(user.id, old_filename, directory)
+        return jsonify({
+            "status": "success",
+            "message": "Profile photo removed.",
+            "photo_url": url_for("dashboard.profile_photo", v=int(datetime.utcnow().timestamp())),
+        })
+
+    uploaded = request.files.get("profile_image")
+    if uploaded is None or not uploaded.filename:
+        return jsonify({"status": "error", "message": "Choose an image to upload."}), 400
+    image_bytes = uploaded.stream.read(5 * 1024 * 1024 + 1)
+    if len(image_bytes) > 5 * 1024 * 1024:
+        return jsonify({"status": "error", "message": "Profile images must be 5 MB or smaller."}), 413
+    image_type = None
+    if image_bytes.startswith(b"\xff\xd8\xff"):
+        image_type = ("jpg", "image/jpeg")
+    elif image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+        image_type = ("png", "image/png")
+    elif len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP":
+        image_type = ("webp", "image/webp")
+    if image_type is None:
+        return jsonify({"status": "error", "message": "Use a valid JPEG, PNG, or WebP image."}), 400
+
+    filename = f"profile_{user.id}_{uuid.uuid4().hex}.{image_type[0]}"
+    destination = directory / filename
+    try:
+        destination.write_bytes(image_bytes)
+    except OSError:
+        current_app.logger.exception("Profile photo upload failed for user %s.", user.id)
+        return jsonify({"status": "error", "message": "Unable to save the profile photo."}), 500
+    user.profile_photo = filename
+    try:
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        destination.unlink(missing_ok=True)
+        current_app.logger.exception("Profile photo update failed for user %s.", user.id)
+        return jsonify({"status": "error", "message": "Unable to update the profile photo."}), 500
+    _delete_profile_photo_file(user.id, old_filename, directory)
+    return jsonify({
+        "status": "success",
+        "message": "Profile photo updated.",
+        "photo_url": url_for("dashboard.profile_photo", v=int(datetime.utcnow().timestamp())),
+    })
+
+
+@dashboard_bp.route("/dashboard/profile/update", methods=["POST"])
+def profile_update():
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        return jsonify({"status": "error", "message": "This request could not be verified."}), 400
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"status": "error", "message": "Submit profile details as JSON."}), 400
+
+    user = g.dashboard_user
+    name = payload.get("name")
+    email = payload.get("email")
+    phone = payload.get("phone")
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 50:
+        return jsonify({"status": "error", "message": "Enter a name using 1 to 50 characters."}), 400
+    if not isinstance(email, str) or len(email.strip()) > 120 or "@" not in email.strip():
+        return jsonify({"status": "error", "message": "Enter a valid email address."}), 400
+    name = name.strip()
+    email = email.strip().casefold()
+    phone = phone.strip() if isinstance(phone, str) else ""
+    phone = phone or None
+    if phone is not None and len(phone) > 20:
+        return jsonify({"status": "error", "message": "Phone number must be 20 characters or fewer."}), 400
+    if User.query.filter(db.func.lower(User.email) == email, User.id != user.id).first():
+        return jsonify({"status": "error", "message": "That email address is already in use."}), 409
+    if phone and User.query.filter(User.phone == phone, User.id != user.id).first():
+        return jsonify({"status": "error", "message": "That phone number is already in use."}), 409
+
+    email_changed = email != user.email
+    phone_changed = phone != user.phone
+    user.name = name
+    user.email = email
+    user.phone = phone
+    if user.employee is not None and user.employee.organization_id == user.organization_id:
+        user.employee.full_name = name
+        user.employee.email = email
+        user.employee.phone = phone
+    if email_changed:
+        user.email_verified = False
+    if phone_changed:
+        user.phone_verified = False
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"status": "error", "message": "Email or phone number is already in use."}), 409
+    except SQLAlchemyError:
+        db.session.rollback()
+        current_app.logger.exception("Profile update failed for user %s.", user.id)
+        return jsonify({"status": "error", "message": "Unable to save your profile changes."}), 500
+
+    session["email"] = user.email
+    role_label = "Workspace owner" if is_initial_workspace_owner(user) else "No role assigned"
+    if (
+        role_label != "Workspace owner"
+        and user.employee is not None
+        and user.employee.organization_id == user.organization_id
+    ):
+        role_names = sorted({
+            assignment.role.name
+            for assignment in user.employee.role_assignments
+            if assignment.is_active()
+            and assignment.role is not None
+            and assignment.role.status == RoleStatus.ACTIVE
+            and assignment.role.organization_id in (None, user.organization_id)
+        }, key=str.casefold)
+        if role_names:
+            role_label = ", ".join(role_names)
+    return jsonify({
+        "status": "success",
+        "message": "Profile updated successfully.",
+        "data": {"name": user.name, "email": user.email, "phone": user.phone or "", "role": role_label},
+    })
 
 @dashboard_bp.route("/dashboard/location")
 def dashboard_location():

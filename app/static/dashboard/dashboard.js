@@ -10581,238 +10581,199 @@ else {
 ========================================= */
 
 function initializeProfile() {
-    const editButton = document.getElementById("editProfileBtn");
-    const cancelButton = document.getElementById("cancelProfileBtn");
-    const profileForm = document.getElementById("profileForm");
-    const formActions = document.getElementById("profileFormActions");
-    const avatarButton = document.getElementById("changeAvatarBtn");
-    const avatarInput = document.getElementById("avatarInput");
-    const avatar = document.getElementById("profileAvatar");
-    const twoFactorToggle = document.getElementById("twoFactorToggle");
+    const root = document.getElementById("mainContent");
+    const editButton = root?.querySelector("#editProfileBtn");
+    const cancelButton = root?.querySelector("#cancelProfileBtn");
+    const profileForm = root?.querySelector("#profileForm");
+    const formActions = root?.querySelector("#profileFormActions");
+    const feedback = root?.querySelector("#profileFeedback");
+    const avatarButton = root?.querySelector("#changeAvatarBtn");
+    const avatarInput = root?.querySelector("#avatarInput");
+    const removeAvatarButton = root?.querySelector("#removeAvatarBtn");
+    const avatar = root?.querySelector("#profileAvatar");
+    const passwordDialog = root?.querySelector("#profilePasswordDialog");
+    const passwordForm = root?.querySelector("#profilePasswordForm");
+    const passwordFeedback = root?.querySelector("#profilePasswordFeedback");
 
+    if (!profileForm) return;
 
-    /*
-    =========================================
-        EDIT PROFILE
-    =========================================
-    */
+    const fields = Array.from(profileForm.querySelectorAll("input[name]"));
+    let originalValues = Object.fromEntries(fields.map(field => [field.name, field.value]));
+    const showFeedback = (element, message, isError = false) => {
+        if (!element) return;
+        element.textContent = message;
+        element.hidden = !message;
+        element.classList.toggle("is-error", Boolean(isError));
+    };
+    const setEditing = editing => {
+        fields.forEach(field => { field.disabled = !editing; });
+        formActions?.classList.toggle("active", editing);
+        if (editButton) editButton.style.display = editing ? "none" : "flex";
+    };
 
-    if (editButton) {
+    editButton?.addEventListener("click", () => {
+        showFeedback(feedback, "");
+        setEditing(true);
+        profileForm.querySelector("input[name='name']")?.focus();
+    });
 
-        editButton.addEventListener("click", () => {
+    cancelButton?.addEventListener("click", () => {
+        fields.forEach(field => { field.value = originalValues[field.name] ?? ""; });
+        showFeedback(feedback, "");
+        setEditing(false);
+    });
 
-            const fields =
-                profileForm.querySelectorAll("input");
-
-            fields.forEach(field => {
-
-                // Keep email read-only
-                if (field.name !== "email") {
-
-                    field.disabled = false;
-
-                }
-
+    profileForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const submitButton = profileForm.querySelector("button[type='submit']");
+        const payload = Object.fromEntries(fields.map(field => [field.name, field.value.trim()]));
+        if (submitButton) submitButton.disabled = true;
+        showFeedback(feedback, "Saving profile…");
+        try {
+            const response = await fetch("/dashboard/profile/update", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: JSON.stringify(payload)
             });
-
-            formActions.classList.add("active");
-
-            editButton.style.display = "none";
-
-        });
-
-    }
-
-
-    /*
-    =========================================
-        CANCEL EDIT
-    =========================================
-    */
-
-    if (cancelButton) {
-
-        cancelButton.addEventListener("click", () => {
-
-            const fields =
-                profileForm.querySelectorAll("input");
-
-            fields.forEach(field => {
-
-                field.disabled = true;
-
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "Unable to save your profile.");
+            }
+            Object.entries(result.data).forEach(([key, value]) => {
+                const field = profileForm.querySelector(`[name="${key}"]`);
+                if (field) field.value = value ?? "";
             });
-
-            formActions.classList.remove("active");
-
-            editButton.style.display = "flex";
-
-        });
-
-    }
-
-
-    /*
-    =========================================
-        SAVE PROFILE
-    =========================================
-    */
-
-    if (profileForm) {
-
-        profileForm.addEventListener("submit", async (event) => {
-
-            event.preventDefault();
-
-            const formData =
-                new FormData(profileForm);
-
-            try {
-
-                const response = await fetch(
-                    "/dashboard/profile/update",
-                    {
-                        method: "POST",
-                        body: formData
-                    }
-                );
-
-                if (!response.ok) {
-
-                    throw new Error(
-                        "Failed to update profile."
-                    );
-
-                }
-
-                alert("Profile updated successfully.");
-
-                const fields =
-                    profileForm.querySelectorAll("input");
-
-                fields.forEach(field => {
-
-                    field.disabled = true;
-
-                });
-
-                formActions.classList.remove("active");
-
-                editButton.style.display = "flex";
-
-            } catch (error) {
-
-                console.error(error);
-
-                alert(
-                    "Unable to update your profile."
-                );
-
+            originalValues = Object.fromEntries(fields.map(field => [field.name, field.value]));
+            const nameDisplay = root.querySelector("#profileNameDisplay");
+            const emailDisplay = root.querySelector("#profileEmailDisplay");
+            const roleDisplay = root.querySelector("#profileRoleDisplay");
+            if (nameDisplay) nameDisplay.textContent = result.data.name;
+            if (emailDisplay) {
+                const icon = document.createElement("i");
+                icon.className = "fa-regular fa-envelope";
+                icon.setAttribute("aria-hidden", "true");
+                emailDisplay.replaceChildren(icon, document.createTextNode(` ${result.data.email}`));
             }
+            if (roleDisplay) roleDisplay.textContent = result.data.role;
+            showFeedback(feedback, result.message || "Profile updated successfully.");
+            setEditing(false);
+        } catch (error) {
+            showFeedback(feedback, error.message || "Unable to save your profile.", true);
+        } finally {
+            if (submitButton) submitButton.disabled = false;
+        }
+    });
 
-        });
-
-    }
-
-
-    /*
-    =========================================
-        PROFILE PHOTO
-    =========================================
-    */
-
-    if (avatarButton && avatarInput) {
-
-        avatarButton.addEventListener(
-            "click",
-            () => {
-
-                avatarInput.click();
-
+    avatarButton?.addEventListener("click", () => avatarInput?.click());
+    avatarInput?.addEventListener("change", async () => {
+        const file = avatarInput.files?.[0];
+        if (!file || !avatar) return;
+        const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+        if (!allowedTypes.has(file.type) || file.size > 5 * 1024 * 1024) {
+            showFeedback(feedback, "Choose a JPEG, PNG, or WebP image up to 5 MB.", true);
+            avatarInput.value = "";
+            return;
+        }
+        const previousSrc = avatar.src;
+        const previewUrl = URL.createObjectURL(file);
+        avatar.src = previewUrl;
+        const formData = new FormData();
+        formData.append("profile_image", file);
+        avatarButton.disabled = true;
+        showFeedback(feedback, "Uploading profile photo…");
+        try {
+            const response = await fetch("/dashboard/profile/photo", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" },
+                body: formData
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "Unable to update your profile photo.");
             }
-        );
+            avatar.src = result.photo_url;
+            if (removeAvatarButton) removeAvatarButton.hidden = false;
+            showFeedback(feedback, result.message);
+            const topbarAvatar = document.querySelector(".profile_trigger .profile_img");
+            if (topbarAvatar) topbarAvatar.src = result.photo_url;
+        } catch (error) {
+            avatar.src = previousSrc;
+            showFeedback(feedback, error.message || "Unable to update your profile photo.", true);
+        } finally {
+            URL.revokeObjectURL(previewUrl);
+            avatarInput.value = "";
+            avatarButton.disabled = false;
+        }
+    });
 
-
-        avatarInput.addEventListener(
-            "change",
-            () => {
-
-                const file =
-                    avatarInput.files[0];
-
-                if (!file) return;
-
-                if (!file.type.startsWith("image/")) {
-
-                    alert(
-                        "Please select a valid image."
-                    );
-
-                    return;
-
-                }
-
-                const imageURL =
-                    URL.createObjectURL(file);
-
-                avatar.src = imageURL;
-
+    removeAvatarButton?.addEventListener("click", async () => {
+        if (!window.confirm("Remove your profile photo?")) return;
+        removeAvatarButton.disabled = true;
+        try {
+            const response = await fetch("/dashboard/profile/photo", {
+                method: "DELETE",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "Unable to remove your profile photo.");
             }
-        );
+            if (avatar) avatar.src = result.photo_url;
+            removeAvatarButton.hidden = true;
+            const topbarAvatar = document.querySelector(".profile_trigger .profile_img");
+            if (topbarAvatar) topbarAvatar.src = result.photo_url;
+            showFeedback(feedback, result.message);
+        } catch (error) {
+            showFeedback(feedback, error.message || "Unable to remove your profile photo.", true);
+        } finally {
+            removeAvatarButton.disabled = false;
+        }
+    });
 
-    }
-
-
-    /*
-    =========================================
-        TWO FACTOR AUTHENTICATION
-    =========================================
-    */
-
-    if (twoFactorToggle) {
-
-        twoFactorToggle.addEventListener(
-            "change",
-            async () => {
-
-                const enabled =
-                    twoFactorToggle.checked;
-
-                try {
-
-                    await fetch(
-                        "/dashboard/security/2fa",
-                        {
-                            method: "POST",
-
-                            headers: {
-                                "Content-Type":
-                                    "application/json"
-                            },
-
-                            body: JSON.stringify({
-                                enabled: enabled
-                            })
-                        }
-                    );
-
-                } catch (error) {
-
-                    console.error(
-                        "2FA update failed:",
-                        error
-                    );
-
-                    twoFactorToggle.checked =
-                        !enabled;
-
-                }
-
+    passwordForm?.addEventListener("click", event => {
+        if (event.target.closest("[data-close-profile-password]") && passwordDialog?.open) {
+            passwordDialog.close();
+        }
+    });
+    passwordForm?.addEventListener("submit", async event => {
+        event.preventDefault();
+        const data = new FormData(passwordForm);
+        const values = Object.fromEntries(data.entries());
+        if (values.new_password !== values.confirm_password) {
+            showFeedback(passwordFeedback, "The new passwords do not match.", true);
+            passwordForm.querySelector("#profileConfirmPassword")?.focus();
+            return;
+        }
+        const submit = passwordForm.querySelector("#profilePasswordSubmit");
+        if (submit) submit.disabled = true;
+        showFeedback(passwordFeedback, "Updating password…");
+        try {
+            const response = await fetch("/dashboard/profile/password", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Requested-With": "XMLHttpRequest"
+                },
+                body: JSON.stringify(values)
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok || result.status !== "success") {
+                throw new Error(result.message || "Unable to update password.");
             }
-        );
-
-    }
-
+            showFeedback(passwordFeedback, "Password changed. Signing you out…");
+            window.setTimeout(() => window.location.reload(), 900);
+        } catch (error) {
+            showFeedback(passwordFeedback, error.message || "Unable to update password.", true);
+            if (submit) submit.disabled = false;
+        }
+    });
 }
 
 
@@ -10823,17 +10784,18 @@ function initializeProfile() {
 */
 
 function changePassword() {
-
-    /*
-    You can later replace this with
-    opening a password-change modal
-    or loading a dedicated page.
-    */
-
-    console.log(
-        "Opening password change interface..."
-    );
-
+    const root = document.getElementById("mainContent");
+    const dialog = root?.querySelector("#profilePasswordDialog");
+    if (!dialog) return;
+    root.querySelector("#profilePasswordForm")?.reset();
+    const feedback = root.querySelector("#profilePasswordFeedback");
+    if (feedback) {
+        feedback.textContent = "";
+        feedback.hidden = true;
+        feedback.classList.remove("is-error");
+    }
+    if (!dialog.open) dialog.showModal();
+    window.setTimeout(() => root.querySelector("#profileCurrentPassword")?.focus(), 0);
 }
 
 //Quick actions.create new

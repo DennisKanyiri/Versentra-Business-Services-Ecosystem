@@ -2033,6 +2033,24 @@ body.sidebar-open .topbar{
 
 }
 
+.remove_avatar_btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: grid;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #fff1f2;
+    color: #b42318;
+    cursor: pointer;
+}
+
+.remove_avatar_btn:hover { background: #ffe4e6; }
+.remove_avatar_btn[hidden] { display: none !important; }
+
 
 .profile_avatar {
 
@@ -2376,6 +2394,62 @@ body.sidebar-open .topbar{
 
     font-weight: 600;
 
+}
+
+.save_profile_btn:disabled,
+.remove_avatar_btn:disabled,
+.change_avatar_btn:disabled { opacity: .65; cursor: wait; }
+
+.profile-feedback {
+    margin: 14px 0 0;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #ecfdf3;
+    color: #166534;
+    font-size: 13px;
+}
+
+.profile-feedback.is-error { background: #fef2f2; color: #b42318; }
+.profile-feedback[hidden] { display: none; }
+
+.profile-release-note {
+    display: block;
+    margin-top: 6px;
+    color: #64748b;
+    font-size: 11px;
+    line-height: 1.45;
+}
+
+.profile-password-dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid #dbe3ec;
+    border-radius: 18px;
+    background: #fff;
+    color: #101935;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, .22);
+}
+
+.profile-password-dialog::backdrop { background: rgba(15, 23, 42, .48); }
+.profile-password-dialog form { display: grid; gap: 9px; padding: 24px; }
+.profile-password-header { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; }
+.profile-password-eyebrow { color: #2563eb; font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.profile-password-header h2 { margin: 4px 0; font-size: 20px; }
+.profile-password-header p { margin: 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+.profile-password-close { width: 34px; height: 34px; flex: 0 0 34px; border: 0; border-radius: 50%; background: #f1f5f9; color: #475569; font-size: 24px; line-height: 1; cursor: pointer; }
+.profile-password-dialog label { margin-top: 4px; color: #475569; font-size: 12px; font-weight: 650; }
+.profile-password-dialog input { width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 9px; font: inherit; }
+.profile-password-dialog input:focus { outline: 0; border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .12); }
+.profile-password-feedback { margin: 5px 0 0; color: #166534; font-size: 12px; line-height: 1.45; }
+.profile-password-feedback.is-error { color: #b42318; }
+.profile-password-feedback[hidden] { display: none; }
+.profile-password-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 9px; }
+
+@media (max-width: 480px) {
+    .profile-password-dialog form { padding: 19px; }
 }
 
 
